@@ -178,8 +178,8 @@ export const WaiterOrdersModule: React.FC = () => {
           </div>
 
           {/* Mode Switcher & Table Quick Select */}
-          <div className="flex items-center gap-2">
-            <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <div className="flex items-center gap-2 max-w-full min-w-0 flex-wrap sm:flex-nowrap">
+            <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
               <button
                 id="btn-view-menu"
                 onClick={() => setViewMode('menu')}
@@ -206,16 +206,18 @@ export const WaiterOrdersModule: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-[#5D8AA8]/40 rounded-xl px-2.5 py-1">
-              <span className="text-[11px] font-bold text-slate-500">Mesa:</span>
+            {/* Quick Table Selector with robust flex & truncate */}
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-[#5D8AA8]/40 rounded-xl px-2.5 py-1 min-w-0 max-w-[180px] sm:max-w-xs shrink">
+              <span className="text-[11px] font-bold text-slate-500 shrink-0">Mesa:</span>
               <select
                 value={selectedTable.id}
                 onChange={(e) => setSelectedTableId(e.target.value)}
-                className="bg-transparent font-extrabold text-xs text-[#0E4D82] focus:outline-hidden cursor-pointer"
+                className="bg-transparent font-extrabold text-xs text-[#0E4D82] focus:outline-hidden cursor-pointer truncate min-w-0 max-w-[130px] sm:max-w-[190px] block"
+                title={`${selectedTable.name} (${selectedTable.zone.replace('_', ' ')})`}
               >
                 {tables.map(t => (
                   <option key={t.id} value={t.id}>
-                    {t.name} ({t.zone}) • 👥 {t.guestsCount || (t.status === 'occupied' ? 2 : 0)} pax
+                    {t.name} ({t.zone.replace('_', ' ')}) • 👥 {t.guestsCount || (t.status === 'occupied' ? 2 : 0)} pax
                   </option>
                 ))}
               </select>
@@ -224,22 +226,25 @@ export const WaiterOrdersModule: React.FC = () => {
         </div>
 
         {/* CONTADOR DE COMENSALES (Guest Counter Widget) */}
-        <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-[#5D8AA8]/40 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-[#5D8AA8]/40 flex flex-col md:flex-row md:items-center justify-between gap-3 min-w-0">
           {/* Table info & Capacity indicator */}
-          <div className="flex items-center gap-3">
-            <div className={`p-2.5 rounded-xl flex items-center justify-center ${
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className={`p-2.5 rounded-xl flex items-center justify-center shrink-0 ${
               isCapacityExceeded 
                 ? 'bg-amber-500 text-white shadow-sm animate-pulse' 
                 : 'bg-[#0E4D82] text-white'
             }`}>
               <Users className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-['Outfit'] font-black text-sm text-[#0E4D82]">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
+                <span 
+                  className="font-['Outfit'] font-black text-sm text-[#0E4D82] truncate max-w-[180px] sm:max-w-xs block"
+                  title={`${selectedTable.name} (${selectedTable.zone.replace('_', ' ').toUpperCase()})`}
+                >
                   {selectedTable.name} ({selectedTable.zone.replace('_', ' ').toUpperCase()})
                 </span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
                   selectedTable.status === 'available'
                     ? 'bg-emerald-100 text-emerald-800'
                     : selectedTable.status === 'occupied'
@@ -249,15 +254,15 @@ export const WaiterOrdersModule: React.FC = () => {
                   {selectedTable.status === 'available' ? '🟢 Libre' : selectedTable.status === 'occupied' ? '🟠 Ocupada' : '🔵 Cuenta'}
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
-                <span>Capacidad Estándar: <strong>{selectedTable.capacity} Pax</strong></span>
+              <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5 min-w-0">
+                <span className="shrink-0">Capacidad: <strong>{selectedTable.capacity} Pax</strong></span>
                 {isCapacityExceeded ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 bg-amber-50 px-2 py-0.2 rounded border border-amber-200">
-                    <AlertTriangle className="w-3 h-3 text-amber-500" />
-                    Excede capacidad nominal
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 bg-amber-50 px-2 py-0.2 rounded border border-amber-200 truncate">
+                    <AlertTriangle className="w-3 h-3 text-amber-500 shrink-0" />
+                    Excede capacidad
                   </span>
                 ) : (
-                  <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.2 rounded border border-emerald-200">
+                  <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.2 rounded border border-emerald-200 truncate">
                     {currentGuests} / {selectedTable.capacity} personas
                   </span>
                 )}
@@ -551,15 +556,20 @@ export const WaiterOrdersModule: React.FC = () => {
       {/* Right Column: Active Waiter Ticket / Comanda & Diners Summary */}
       <div className="w-full lg:w-96 bg-white rounded-2xl shadow-lg border border-[#5D8AA8]/40 flex flex-col overflow-hidden shrink-0">
         {/* Ticket Header */}
-        <div className="p-4 bg-[#0E4D82] text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Utensils className="w-5 h-5 text-[#D9784D]" />
-            <div>
-              <h3 className="font-['Outfit'] font-bold text-sm">Comanda: {selectedTable.name}</h3>
-              <p className="text-[10px] text-[#EBE6D8]/80">{selectedTable.zone.replace('_', ' ')}</p>
+        <div className="p-4 bg-[#0E4D82] text-white flex items-center justify-between min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
+            <Utensils className="w-5 h-5 text-[#D9784D] shrink-0" />
+            <div className="min-w-0 flex-1">
+              <h3 
+                className="font-['Outfit'] font-bold text-sm truncate max-w-[180px] sm:max-w-[200px]" 
+                title={`Comanda: ${selectedTable.name}`}
+              >
+                Comanda: {selectedTable.name}
+              </h3>
+              <p className="text-[10px] text-[#EBE6D8]/80 truncate">{selectedTable.zone.replace('_', ' ')}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <span className="inline-flex items-center gap-1 font-mono text-xs font-bold bg-[#D9784D] px-2 py-0.5 rounded text-white shadow-xs">
               <Users className="w-3 h-3" />
               <span>{currentGuests} Pax</span>
