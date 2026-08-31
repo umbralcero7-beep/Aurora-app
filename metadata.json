@@ -1,0 +1,6 @@
+{
+  "name": "AURORA OS - Gastronomic ERP & DIAN Fiscal Core",
+  "description": "Enterprise SaaS ERP/CRM Multi-Tenant for Gastronomy, DIAN Colombia UBL 2.1 Fiscal Compliance, POS, KDS, Deliveries, and AI Copilot.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

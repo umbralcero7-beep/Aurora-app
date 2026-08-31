@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --color-limestone: #EBE6D8;
+  --color-limestone-light: #F7F5EE;
+  --color-limestone-dark: #DDD6C3;
+
+  --color-deep-sea: #0E4D82;
+  --color-deep-sea-dark: #093357;
+  --color-deep-sea-light: #1665A3;
+
+  --color-terracotta: #D9784D;
+  --color-terracotta-dark: #C26338;
+  --color-terracotta-light: #E89069;
+
+  --color-adriatic-teal: #5D8AA8;
+  --color-adriatic-teal-dark: #47708D;
+  --color-adriatic-teal-light: #7DA5C0;
+
+  --color-surface-card: #FFFFFF;
+}
+
+:root {
+  /* Official Aurora OS Color Tokens */
+  --color-limestone: #EBE6D8;
+  --color-deep-sea: #0E4D82;
+  --color-terracotta: #D9784D;
+  --color-adriatic-teal: #5D8AA8;
+  --color-surface-card: #FFFFFF;
+
+  /* Semantic Aliases */
+  --bg-app: var(--color-limestone);
+  --surface-primary: var(--color-deep-sea);
+  --action-primary: var(--color-terracotta);
+  --accent-secondary: var(--color-adriatic-teal);
+  --surface-card: var(--color-surface-card);
+}
+
+body {
+  background-color: #EBE6D8;
+  color: #0E4D82;
+}
+
+html, body, #root {
+  overflow-x: hidden;
+  max-width: 100vw;
+  width: 100%;
+}
+
+/* Touch friendly tap target utilities */
+.touch-manipulation {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Safe area insets for modern mobile devices */
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0.5rem);
+}
+
+/* Custom Independent Smooth Scrollbars */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(14, 77, 130, 0.15);
+  border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(93, 138, 168, 0.45);
+  border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #D9784D;
+}

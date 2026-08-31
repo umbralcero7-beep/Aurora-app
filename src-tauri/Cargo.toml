@@ -1,0 +1,26 @@
+[package]
+name = "aurora-os-desktop"
+version = "1.2.0"
+description = "AURORA OS Native Desktop Application for Gastronomy & Thermal POS Printing"
+authors = ["AURORA OS Engineering <tech@auroragastro.co>"]
+license = "Proprietary"
+repository = "https://github.com/aurora-gastro/aurora-os"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "1.5", features = [] }
+
+[dependencies]
+tauri = { version = "1.5", features = [ "dialog-all", "fs-all", "global-shortcut-all", "http-all", "notification-all", "shell-open", "window-all" ] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.37", features = ["full"] }
+serialport = { version = "4.3", default-features = false }
+rusb = { version = "0.9", optional = true }
+chrono = { version = "0.4", features = ["serde"] }
+rust_xlsxwriter = "0.64"
+
+[features]
+# default features
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

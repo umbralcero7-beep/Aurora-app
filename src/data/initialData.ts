@@ -1,0 +1,897 @@
+/**
+ * Seed & Domain Dataset for AURORA OS
+ * Colombian Gastronomic Industry ERP/CRM
+ */
+
+import {
+  RestaurantTable,
+  MenuItem,
+  InventoryItem,
+  Supplier,
+  ExpenseRecord,
+  Customer,
+  Driver,
+  WaiterShift,
+  BranchConfig,
+  TenantConfig,
+  PosOrder,
+  DeliveryOrder,
+  ZReportClose,
+  User
+} from '../types';
+
+export const INITIAL_BRANCH_CONFIG: BranchConfig = {
+  id: 'branch-med-01',
+  tenantId: 'tenant-aurora-col',
+  name: 'RESTAURANTE AURORA GASTRO LAB SAS',
+  commercialName: 'aurora gastro lab & bar',
+  nit: '901.442.883',
+  dv: '1',
+  address: 'Cra 35 # 8A - 42, El Poblado',
+  city: 'Medellín, Antioquia',
+  phone: '(+57) 314 892 4410',
+  printerPaperWidth: '80mm',
+  autoKickCashDrawer: true,
+  autoCutPaper: true,
+  dianResolution: {
+    prefix: 'FEA',
+    fromNumber: 1001,
+    toNumber: 50000,
+    currentNumber: 1428,
+    resolutionNumber: '18764002981721',
+    resolutionDate: '2026-01-15',
+    validUntil: '2027-01-15',
+    technicalKey: 'fc8eac422eba16e22ffd8c6f94b3f40a6e38162c',
+    softwareId: 'dian-soft-aurora-2026-v4',
+    softwarePin: '77291',
+    environment: 'produccion'
+  },
+  activeModules: [
+    'pos',
+    'reports_z',
+    'expenses',
+    'inventory',
+    'finance',
+    'waiter_orders',
+    'kds',
+    'deliveries',
+    'drivers',
+    'waiter_shifts',
+    'ai_copilot',
+    'superadmin'
+  ]
+};
+
+export const INITIAL_TENANT: TenantConfig = {
+  id: 'tenant-aurora-col',
+  companyName: 'Grupo Gastronómico Aurora SAS',
+  nit: '901.442.883-1',
+  contactEmail: 'gerencia@aurora-os.co',
+  plan: 'enterprise_multi_chain',
+  licenseStatus: 'active',
+  expiresAt: '2027-12-31',
+  branches: [
+    INITIAL_BRANCH_CONFIG,
+    {
+      ...INITIAL_BRANCH_CONFIG,
+      id: 'branch-bog-02',
+      name: 'AURORA BOGOTA ZONA G',
+      commercialName: 'aurora gastro lab bogota',
+      address: 'Cl. 69A # 5 - 59, Zona G',
+      city: 'Bogotá, D.C.',
+      phone: '(+57) 301 552 1190',
+      printerPaperWidth: '58mm',
+      dianResolution: {
+        ...INITIAL_BRANCH_CONFIG.dianResolution,
+        prefix: 'FEB',
+        fromNumber: 5001,
+        toNumber: 25000,
+        currentNumber: 5120
+      }
+    }
+  ]
+};
+
+export const INITIAL_TABLES: RestaurantTable[] = [
+  // Salón Principal
+  { id: 't1', number: 1, name: 'Mesa 01', zone: 'salon_principal', capacity: 4, status: 'occupied', waiterName: 'Mateo Gómez', openedAt: '19:40', totalAmount: 184000, guestsCount: 3 },
+  { id: 't2', number: 2, name: 'Mesa 02', zone: 'salon_principal', capacity: 2, status: 'available' },
+  { id: 't3', number: 3, name: 'Mesa 03', zone: 'salon_principal', capacity: 4, status: 'occupied', waiterName: 'Valentina Ríos', openedAt: '20:15', totalAmount: 96000, guestsCount: 2 },
+  { id: 't4', number: 4, name: 'Mesa 04', zone: 'salon_principal', capacity: 6, status: 'billing', waiterName: 'Mateo Gómez', openedAt: '18:50', totalAmount: 342000, guestsCount: 5 },
+  { id: 't5', number: 5, name: 'Mesa 05', zone: 'salon_principal', capacity: 4, status: 'available' },
+  { id: 't6', number: 6, name: 'Mesa 06', zone: 'salon_principal', capacity: 8, status: 'reserved', guestsCount: 6 },
+  
+  // Terraza
+  { id: 't7', number: 7, name: 'Terraza 01', zone: 'terraza', capacity: 4, status: 'occupied', waiterName: 'Santiago Vélez', openedAt: '20:00', totalAmount: 145000, guestsCount: 4 },
+  { id: 't8', number: 8, name: 'Terraza 02', zone: 'terraza', capacity: 2, status: 'available' },
+  { id: 't9', number: 9, name: 'Terraza 03', zone: 'terraza', capacity: 4, status: 'available' },
+  { id: 't10', number: 10, name: 'Terraza 04', zone: 'terraza', capacity: 4, status: 'occupied', waiterName: 'Santiago Vélez', openedAt: '20:30', totalAmount: 78000, guestsCount: 2 },
+
+  // VIP Lounge
+  { id: 't11', number: 11, name: 'VIP Suite 1', zone: 'vip_lounge', capacity: 10, status: 'occupied', waiterName: 'Valentina Ríos', openedAt: '19:10', totalAmount: 680000, guestsCount: 8 },
+  { id: 't12', number: 12, name: 'VIP Suite 2', zone: 'vip_lounge', capacity: 8, status: 'available' },
+
+  // Barra
+  { id: 't13', number: 13, name: 'Barra 01', zone: 'barra', capacity: 1, status: 'occupied', waiterName: 'Carlos Barman', openedAt: '20:45', totalAmount: 38000, guestsCount: 1 },
+  { id: 't14', number: 14, name: 'Barra 02', zone: 'barra', capacity: 1, status: 'available' },
+  { id: 't15', number: 15, name: 'Barra 03', zone: 'barra', capacity: 1, status: 'available' },
+  { id: 't16', number: 16, name: 'Barra 04', zone: 'barra', capacity: 1, status: 'available' }
+];
+
+export const INITIAL_INVENTORY: InventoryItem[] = [
+  { id: 'inv-1', code: 'CAR-001', name: 'Lomo Fino Angus (Corte)', category: 'carnes', currentStock: 14.5, minimumStock: 8.0, unit: 'kg', unitCost: 48000, supplierId: 'sup-1', supplierName: 'Carnes Premium Los Andes', lastRestockedAt: '2026-08-25' },
+  { id: 'inv-2', code: 'CAR-002', name: 'Costilla de Cerdo San Luis', category: 'carnes', currentStock: 22.0, minimumStock: 10.0, unit: 'kg', unitCost: 26000, supplierId: 'sup-1', supplierName: 'Carnes Premium Los Andes', lastRestockedAt: '2026-08-26' },
+  { id: 'inv-3', code: 'CAR-003', name: 'Punta de Anca Madurada', category: 'carnes', currentStock: 18.0, minimumStock: 12.0, unit: 'kg', unitCost: 42000, supplierId: 'sup-1', supplierName: 'Carnes Premium Los Andes', lastRestockedAt: '2026-08-24' },
+  { id: 'inv-4', code: 'LAC-001', name: 'Queso Paipa Denominación Origen', category: 'lacteos', currentStock: 6.2, minimumStock: 4.0, unit: 'kg', unitCost: 32000, supplierId: 'sup-2', supplierName: 'Lácteos del Valle Boyacense', lastRestockedAt: '2026-08-27' },
+  { id: 'inv-5', code: 'LIC-001', name: 'Ron Medellín Añejo 8 Años (750ml)', category: 'licores_bebidas', currentStock: 14, minimumStock: 6, unit: 'botella', unitCost: 45000, supplierId: 'sup-3', supplierName: 'Distribuidora Licores de Antioquia', lastRestockedAt: '2026-08-20' },
+  { id: 'inv-6', code: 'LIC-002', name: 'Gin Hendrick\'s (700ml)', category: 'licores_bebidas', currentStock: 5, minimumStock: 3, unit: 'botella', unitCost: 140000, supplierId: 'sup-3', supplierName: 'Distribuidora Licores de Antioquia', lastRestockedAt: '2026-08-15' },
+  { id: 'inv-7', code: 'VER-001', name: 'Aguacate Hass de Exportación', category: 'verduras', currentStock: 16.0, minimumStock: 5.0, unit: 'kg', unitCost: 8500, supplierId: 'sup-4', supplierName: 'Agrícola del Oriente', lastRestockedAt: '2026-08-28' },
+  { id: 'inv-8', code: 'EMP-001', name: 'Caja Kraft Térmica Domicilios (Eco)', category: 'empaques', currentStock: 280, minimumStock: 100, unit: 'unidad', unitCost: 1200, supplierId: 'sup-5', supplierName: 'Empaques Biodegradables SAS', lastRestockedAt: '2026-08-22' }
+];
+
+export const INITIAL_SUPPLIERS: Supplier[] = [
+  { id: 'sup-1', nit: '900.541.220-4', name: 'Carnes Premium Los Andes', contactName: 'Julián Morales', phone: '310 445 9901', email: 'pedidos@carneslosandes.com', paymentTermsDays: 15, leadTimeDays: 1, category: 'Carnes & Cortes', deliveryDays: ['Lun', 'Mié', 'Vie'], paymentTerms: '15 días neto' },
+  { id: 'sup-2', nit: '860.123.998-1', name: 'Lácteos del Valle Boyacense', contactName: 'Martha Suárez', phone: '315 221 4488', email: 'ventas@lacteosboyaca.co', paymentTermsDays: 30, leadTimeDays: 2, category: 'Lácteos & Quesos', deliveryDays: ['Mar', 'Jue'], paymentTerms: '30 días neto' },
+  { id: 'sup-3', nit: '890.900.120-7', name: 'Distribuidora Licores de Antioquia', contactName: 'Felipe Henao', phone: '300 889 1234', email: 'fhenao@licoresantioquia.com', paymentTermsDays: 7, leadTimeDays: 1, category: 'Licores & Bar', deliveryDays: ['Mié', 'Sáb'], paymentTerms: 'Contado / 7 días' },
+  { id: 'sup-4', nit: '901.229.870-9', name: 'Agrícola del Oriente SAS', contactName: 'Guillermo Restrepo', phone: '318 777 4432', email: 'agricola@oriente.com.co', paymentTermsDays: 8, leadTimeDays: 1, category: 'Frutas & Verduras', deliveryDays: ['Lun', 'Mié', 'Vie'], paymentTerms: '8 días' },
+  { id: 'sup-5', nit: '901.882.110-3', name: 'Empaques Biodegradables SAS', contactName: 'Andrea Cardona', phone: '312 900 3311', email: 'contacto@empaqueseco.com', paymentTermsDays: 30, leadTimeDays: 3, category: 'Empaques & Desechables', deliveryDays: ['Jue'], paymentTerms: '30 días' }
+];
+
+export const INITIAL_MENU: MenuItem[] = [
+  // Entradas
+  {
+    id: 'm1',
+    code: 'ENT-01',
+    name: 'Empanaditas Criollas con Ají de la Casa (x4)',
+    category: 'entradas',
+    price: 18000,
+    taxRate: 0.08,
+    cost: 5200,
+    description: 'Empanadas crocantes de maíz rellenas de carne desmechada, papa criolla y hogao tradicional.',
+    station: 'cocina_caliente',
+    isAvailable: true,
+    preparationMinutes: 8,
+    recipeIngredients: [{ ingredientId: 'inv-1', quantity: 0.1, unit: 'kg' }]
+  },
+  {
+    id: 'm2',
+    code: 'ENT-02',
+    name: 'Chicharrón Crocante al Barril & Guacamole',
+    category: 'entradas',
+    price: 28000,
+    taxRate: 0.08,
+    cost: 8400,
+    description: 'Chicharrón de 12 horas al barril con piel ultra crujiente, servido con guacamole de aguacate Hass.',
+    station: 'parrilla',
+    isAvailable: true,
+    preparationMinutes: 12,
+    recipeIngredients: [
+      { ingredientId: 'inv-2', quantity: 0.25, unit: 'kg' },
+      { ingredientId: 'inv-7', quantity: 0.15, unit: 'kg' }
+    ]
+  },
+  {
+    id: 'm3',
+    code: 'ENT-03',
+    name: 'Arepitas de Choclo con Queso Paipa',
+    category: 'entradas',
+    price: 19000,
+    taxRate: 0.08,
+    cost: 4900,
+    description: 'Arepas artesanales de maíz tierno asadas al carbón con abundante queso Paipa fundido.',
+    station: 'cocina_caliente',
+    isAvailable: true,
+    preparationMinutes: 9,
+    recipeIngredients: [{ ingredientId: 'inv-4', quantity: 0.12, unit: 'kg' }]
+  },
+
+  // Fuertes & Asados
+  {
+    id: 'm4',
+    code: 'AS-01',
+    name: 'Lomo al Trapo en Costra de Sal & Romero (350g)',
+    category: 'asados',
+    price: 64000,
+    taxRate: 0.08,
+    cost: 19800,
+    description: 'Corte de lomo fino envuelto en lienzo de algodón con sal marina y hierbas, cocido directo a las brasas.',
+    station: 'parrilla',
+    isAvailable: true,
+    preparationMinutes: 18,
+    recipeIngredients: [{ ingredientId: 'inv-1', quantity: 0.35, unit: 'kg' }]
+  },
+  {
+    id: 'm5',
+    code: 'AS-02',
+    name: 'Costillas San Luis BBQ de Guayaba Agria (500g)',
+    category: 'asados',
+    price: 56000,
+    taxRate: 0.08,
+    cost: 16200,
+    description: 'Costillas glaseadas en reducción de guayaba agria de Santander, cocidas a fuego lento por 6 horas.',
+    station: 'parrilla',
+    isAvailable: true,
+    preparationMinutes: 15,
+    recipeIngredients: [{ ingredientId: 'inv-2', quantity: 0.5, unit: 'kg' }]
+  },
+  {
+    id: 'm6',
+    code: 'AS-03',
+    name: 'Punta de Anca Madurada al Carbón (400g)',
+    category: 'asados',
+    price: 68000,
+    taxRate: 0.08,
+    cost: 21500,
+    description: 'Corte con borde de grasa crocante, término a elección con papas rústicas y chimichurri artesanal.',
+    station: 'parrilla',
+    isAvailable: true,
+    preparationMinutes: 20,
+    recipeIngredients: [{ ingredientId: 'inv-3', quantity: 0.4, unit: 'kg' }]
+  },
+  {
+    id: 'm7',
+    code: 'FUE-01',
+    name: 'Hamburguesa Aurora Trufada con Chicharrón',
+    category: 'fuertes',
+    price: 39000,
+    taxRate: 0.08,
+    cost: 12400,
+    description: 'Blend de 200g res Angus, queso Paipa fundido, polvo de chicharrón crocante, mayonesa de trufa negra en pan brioche.',
+    station: 'cocina_caliente',
+    isAvailable: true,
+    preparationMinutes: 14,
+    recipeIngredients: [
+      { ingredientId: 'inv-1', quantity: 0.15, unit: 'kg' },
+      { ingredientId: 'inv-4', quantity: 0.05, unit: 'kg' }
+    ]
+  },
+  {
+    id: 'm8',
+    code: 'FUE-02',
+    name: 'Cazuela de Mariscos Pacífica',
+    category: 'fuertes',
+    price: 58000,
+    taxRate: 0.08,
+    cost: 18900,
+    description: 'Mariscos frescos en leche de coco infusionada con hierbas de azotea, pimentón asado y patacón crocante.',
+    station: 'cocina_caliente',
+    isAvailable: true,
+    preparationMinutes: 16,
+    recipeIngredients: []
+  },
+
+  // Bebidas & Cócteles
+  {
+    id: 'm9',
+    code: 'BEB-01',
+    name: 'Limonada de Coco Cremosa',
+    category: 'bebidas',
+    price: 14000,
+    taxRate: 0.08,
+    cost: 3200,
+    description: 'Extracto natural de coco fresco batido con zumo de limón Tahití y hierbabuena.',
+    station: 'barra_bebidas',
+    isAvailable: true,
+    preparationMinutes: 4,
+    recipeIngredients: []
+  },
+  {
+    id: 'm10',
+    code: 'BEB-02',
+    name: 'Jugo Natural de Maracuyá en Agua/Leche',
+    category: 'bebidas',
+    price: 9500,
+    taxRate: 0.08,
+    cost: 2100,
+    description: 'Pulpa 100% natural sin conservantes.',
+    station: 'barra_bebidas',
+    isAvailable: true,
+    preparationMinutes: 3,
+    recipeIngredients: []
+  },
+  {
+    id: 'm11',
+    code: 'COC-01',
+    name: 'Cóctel Ron Medellín Pasión 8 Años',
+    category: 'cocteles',
+    price: 32000,
+    taxRate: 0.08,
+    cost: 8200,
+    description: 'Ron Medellín 8 años, cordial de maracuyá asado, bitter de cacao colombiano y humo de roble.',
+    station: 'barra_bebidas',
+    isAvailable: true,
+    preparationMinutes: 6,
+    recipeIngredients: [{ ingredientId: 'inv-5', quantity: 0.06, unit: 'botella' }]
+  },
+  {
+    id: 'm12',
+    code: 'COC-02',
+    name: 'Gin Tonic Botánico Hendrick\'s & Romero',
+    category: 'cocteles',
+    price: 42000,
+    taxRate: 0.08,
+    cost: 14500,
+    description: 'Ginebra Hendrick\'s, tónica premium, pepino persa y ramita de romero flameado.',
+    station: 'barra_bebidas',
+    isAvailable: true,
+    preparationMinutes: 5,
+    recipeIngredients: [{ ingredientId: 'inv-6', quantity: 0.07, unit: 'botella' }]
+  },
+
+  // Postres
+  {
+    id: 'm13',
+    code: 'POS-01',
+    name: 'Volcán de Arequipe & Queso Paipa Caliente',
+    category: 'postres',
+    price: 21000,
+    taxRate: 0.08,
+    cost: 5800,
+    description: 'Bizcocho tibio relleno de arequipe de leche de cabra, corazón fundido de queso Paipa y helado de vainilla.',
+    station: 'postres',
+    isAvailable: true,
+    preparationMinutes: 10,
+    recipeIngredients: [{ ingredientId: 'inv-4', quantity: 0.04, unit: 'kg' }]
+  }
+];
+
+export const INITIAL_CUSTOMERS: Customer[] = [
+  {
+    id: 'cust-1',
+    documentType: 'CC',
+    documentNumber: '1037649821',
+    fullName: 'Andrés Felipe Morales Restrepo',
+    phone: '314 559 8812',
+    email: 'andres.morales@techcolombia.com',
+    orderCount: 14,
+    totalSpent: 1240000,
+    defaultAddressId: 'addr-1-1',
+    addresses: [
+      { id: 'addr-1-1', alias: 'Apto Poblado (Casa)', address: 'Cl. 10 # 32 - 45, Edificio Mirador', neighborhood: 'El Poblado', city: 'Medellín', referenceNotes: 'Torre 2, Apto 804. Timbre 804.' },
+      { id: 'addr-1-2', alias: 'Oficina WeWork', address: 'Cra 42 # 5 Sur - 145', neighborhood: 'Milla de Oro', city: 'Medellín', referenceNotes: 'Piso 6, Recepción Tech' }
+    ]
+  },
+  {
+    id: 'cust-2',
+    documentType: 'NIT',
+    documentNumber: '900881920-3',
+    fullName: 'INVERSIONES GÓMEZ & ASOCIADOS SAS',
+    phone: '300 771 9922',
+    email: 'facturacion@gomezcorp.com.co',
+    orderCount: 8,
+    totalSpent: 2850000,
+    defaultAddressId: 'addr-2-1',
+    addresses: [
+      { id: 'addr-2-1', alias: 'Sede Principal', address: 'Cra 43A # 1 - 50, San Fernando Plaza', neighborhood: 'El Poblado', city: 'Medellín', referenceNotes: 'Torre 3, Oficina 1102' },
+      { id: 'addr-2-2', alias: 'Bodega Guayabal', address: 'Cl. 25 # 52 - 110', neighborhood: 'Guayabal', city: 'Medellín', referenceNotes: 'Portón Gris con franja azul' }
+    ]
+  },
+  {
+    id: 'cust-3',
+    documentType: 'CC',
+    documentNumber: '43990812',
+    fullName: 'Carolina Echeverri Salazar',
+    phone: '311 340 1289',
+    email: 'caro.echeverri@gmail.com',
+    orderCount: 5,
+    totalSpent: 420000,
+    defaultAddressId: 'addr-3-1',
+    addresses: [
+      { id: 'addr-3-1', alias: 'Casa Envigado', address: 'Cl. 37 Sur # 27A - 12', neighborhood: 'Jardines', city: 'Envigado', referenceNotes: 'Casa esquinera blanca' }
+    ]
+  }
+];
+
+export const INITIAL_DRIVERS: Driver[] = [
+  { id: 'drv-1', name: 'Juan David Osorio', phone: '312 884 1199', vehicleType: 'moto', vehiclePlate: 'KLD-48F', isAvailable: true, activeDeliveriesCount: 1, totalDeliveriesCompleted: 428, pendingCashToReconcile: 94000 },
+  { id: 'drv-2', name: 'Carlos Mario Pineda', phone: '315 776 2200', vehicleType: 'moto', vehiclePlate: 'TRX-19E', isAvailable: true, activeDeliveriesCount: 0, totalDeliveriesCompleted: 312, pendingCashToReconcile: 0 },
+  { id: 'drv-3', name: 'Sebastián Betancur', phone: '301 990 4455', vehicleType: 'bicicleta', vehiclePlate: 'ECO-04', isAvailable: false, activeDeliveriesCount: 2, totalDeliveriesCompleted: 185, pendingCashToReconcile: 56000 }
+];
+
+export const INITIAL_EXPENSES: ExpenseRecord[] = [
+  { id: 'exp-1', voucherNumber: 'EG-0824', category: 'materia_prima', description: 'Compra semanal lomo fino y cortes madurados', amount: 1450000, taxDeductible: true, paymentMethod: 'transferencia_bancolombia', paidTo: 'Carnes Premium Los Andes', paidAt: '2026-08-27', approvedBy: 'Isaias SuperAdmin', status: 'paid' },
+  { id: 'exp-2', voucherNumber: 'EG-0825', category: 'servicios', description: 'Factura EPM Energía y Gas Natural', amount: 890000, taxDeductible: true, paymentMethod: 'transferencia_bancolombia', paidTo: 'Empresas Públicas de Medellín EPM', paidAt: '2026-08-26', approvedBy: 'Isaias SuperAdmin', status: 'paid' },
+  { id: 'exp-3', voucherNumber: 'EG-0826', category: 'mantenimiento', description: 'Mantenimiento preventivo extractor y campana extractora', amount: 350000, taxDeductible: true, paymentMethod: 'efectivo', paidTo: 'TecniCocinas Industriales', paidAt: '2026-08-25', approvedBy: 'Isaias SuperAdmin', status: 'paid' },
+  { id: 'exp-4', voucherNumber: 'EG-0827', category: 'nomina', description: 'Anticipo quincenal meseros y cocina', amount: 2800000, taxDeductible: true, paymentMethod: 'transferencia_bancolombia', paidTo: 'Nómina Operativa Aurora', paidAt: '2026-08-24', approvedBy: 'Isaias SuperAdmin', status: 'paid' },
+  { id: 'exp-5', voucherNumber: 'EG-0828', category: 'marketing', description: 'Pauta digital Instagram & Campaña Gastronómica', amount: 450000, taxDeductible: true, paymentMethod: 'datafono', paidTo: 'Meta Ads Colombia', paidAt: '2026-08-22', approvedBy: 'Isaias SuperAdmin', status: 'paid' }
+];
+
+export const INITIAL_WAITER_SHIFTS: WaiterShift[] = [
+  { id: 'ws-1', waiterId: 'w-1', waiterName: 'Mateo Gómez', shiftStart: '15:00', status: 'active', tablesServedCount: 12, totalSalesGenerated: 1420000, tipsCollected: 142000, cashCollected: 520000, creditCardSales: 680000, transferSales: 220000 },
+  { id: 'ws-2', waiterId: 'w-2', waiterName: 'Valentina Ríos', shiftStart: '16:00', status: 'active', tablesServedCount: 9, totalSalesGenerated: 1120000, tipsCollected: 112000, cashCollected: 310000, creditCardSales: 540000, transferSales: 270000 },
+  { id: 'ws-3', waiterId: 'w-3', waiterName: 'Santiago Vélez', shiftStart: '17:30', status: 'active', tablesServedCount: 6, totalSalesGenerated: 680000, tipsCollected: 68000, cashCollected: 190000, creditCardSales: 350000, transferSales: 140000 }
+];
+
+export const INITIAL_PARKED_ORDERS: PosOrder[] = [
+  {
+    id: 'ord-park-1',
+    orderNumber: 'PED-441',
+    orderType: 'dine_in',
+    tableId: 't4',
+    tableName: 'Mesa 04',
+    waiterId: 'w-1',
+    waiterName: 'Mateo Gómez',
+    guestsCount: 4,
+    customer: {
+      documentType: 'NIT',
+      documentNumber: '900881920-3',
+      fullName: 'INVERSIONES GÓMEZ & ASOCIADOS SAS',
+      email: 'facturacion@gomezcorp.com.co',
+      phone: '300 771 9922'
+    },
+    items: [
+      { id: 'oi-1', menuItemId: 'm4', name: 'Lomo al Trapo en Costra de Sal & Romero', unitPrice: 64000, quantity: 2, taxRate: 0.08, station: 'parrilla', status: 'cooking', notes: 'Término Medio 1/2', addedAt: '18:52' },
+      { id: 'oi-2', menuItemId: 'm6', name: 'Punta de Anca Madurada al Carbón', unitPrice: 68000, quantity: 1, taxRate: 0.08, station: 'parrilla', status: 'cooking', notes: 'Término 3/4', addedAt: '18:52' },
+      { id: 'oi-3', menuItemId: 'm11', name: 'Cóctel Ron Medellín Pasión 8 Años', unitPrice: 32000, quantity: 3, taxRate: 0.08, station: 'barra_bebidas', status: 'ready', addedAt: '19:10' },
+      { id: 'oi-4', menuItemId: 'm13', name: 'Volcán de Arequipe & Queso Paipa', unitPrice: 21000, quantity: 2, taxRate: 0.08, station: 'postres', status: 'pending', addedAt: '19:45' }
+    ],
+    subtotal: 316666,
+    taxImpoconsumo: 25334,
+    taxIva: 0,
+    tipAmount: 34200,
+    discountAmount: 0,
+    total: 376200,
+    status: 'parked',
+    isParked: true,
+    parkedReason: 'Esperando aprobación DIAN para Factura Electrónica con NIT Corporativo',
+    requiresElectronicInvoice: true,
+    dianDocumentType: '01',
+    createdAt: new Date(Date.now() - 11 * 60000).toISOString()
+  },
+  {
+    id: 'ord-park-2',
+    orderNumber: 'DOM-702',
+    orderType: 'delivery',
+    guestsCount: 2,
+    customer: {
+      documentType: 'NIT',
+      documentNumber: '901442110-8',
+      fullName: 'GRUPO CONSULTOR ANDINO SAS',
+      email: 'pagos@grupoandino.co',
+      phone: '315 889 0011'
+    },
+    items: [
+      { id: 'oi-5', menuItemId: 'm7', name: 'Hamburguesa Aurora Trufada', unitPrice: 39000, quantity: 4, taxRate: 0.08, station: 'cocina_caliente', status: 'cooking', notes: 'Papas rústicas aparte', addedAt: '19:30' },
+      { id: 'oi-6', menuItemId: 'm9', name: 'Limonada de Coco Cremosa', unitPrice: 14000, quantity: 4, taxRate: 0.08, station: 'barra_bebidas', status: 'ready', addedAt: '19:30' }
+    ],
+    subtotal: 196296,
+    taxImpoconsumo: 15704,
+    taxIva: 0,
+    tipAmount: 0,
+    discountAmount: 0,
+    total: 212000,
+    status: 'parked',
+    isParked: true,
+    parkedReason: 'Bifurcación Domicilio: Factura Electrónica requerida por cliente corporativo',
+    requiresElectronicInvoice: true,
+    dianDocumentType: '01',
+    createdAt: new Date(Date.now() - 6 * 60000).toISOString()
+  }
+];
+
+export const INITIAL_COMPLETED_ORDERS: PosOrder[] = [
+  {
+    id: 'ord-comp-1',
+    orderNumber: 'POS-1044',
+    orderType: 'dine_in',
+    tableId: 't1',
+    tableName: 'Mesa 01',
+    waiterId: 'w-1',
+    waiterName: 'Mateo Gómez',
+    guestsCount: 2,
+    customer: {
+      documentType: 'NIT',
+      documentNumber: '900.881.920-3',
+      fullName: 'INVERSIONES GASTRO ANDES SAS',
+      email: 'facturas@gastroandes.com',
+      phone: '300 771 9922'
+    },
+    items: [
+      { id: 'item-c1', menuItemId: 'm4', name: 'Lomo al Trapo en Costra de Sal & Romero', unitPrice: 64000, quantity: 2, taxRate: 0.08, station: 'parrilla', status: 'served', notes: 'Término Medio 1/2', addedAt: '13:10' },
+      { id: 'item-c2', menuItemId: 'm9', name: 'Limonada de Coco Cremosa', unitPrice: 14000, quantity: 2, taxRate: 0.08, station: 'barra_bebidas', status: 'served', addedAt: '13:10' },
+      { id: 'item-c3', menuItemId: 'm13', name: 'Volcán de Arequipe & Queso Paipa', unitPrice: 21000, quantity: 1, taxRate: 0.08, station: 'postres', status: 'served', addedAt: '13:40' }
+    ],
+    subtotal: 163889,
+    taxImpoconsumo: 13111,
+    taxIva: 0,
+    tipAmount: 17700,
+    discountAmount: 0,
+    total: 194700,
+    status: 'completed',
+    isParked: false,
+    paymentMethod: 'datafono',
+    amountPaid: 194700,
+    changeDue: 0,
+    requiresElectronicInvoice: true,
+    dianDocumentType: '01',
+    dianInvoiceNumber: 'FE-01044',
+    dianCufe: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    dianQrCode: 'https://catalogo-vpfe.dian.gov.co/document/searchqr?documentkey=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    dianStatus: 'approved_by_dian',
+    createdAt: new Date(Date.now() - 4 * 3600000).toISOString(),
+    completedAt: new Date(Date.now() - 3.5 * 3600000).toISOString()
+  },
+  {
+    id: 'ord-comp-2',
+    orderNumber: 'POS-1043',
+    orderType: 'dine_in',
+    tableId: 't3',
+    tableName: 'Mesa 03',
+    waiterId: 'w-1',
+    waiterName: 'Mateo Gómez',
+    guestsCount: 4,
+    customer: {
+      documentType: 'CC',
+      documentNumber: '1020485992',
+      fullName: 'Carlos Alberto Restrepo',
+      email: 'carlos.restrepo@gmail.com',
+      phone: '315 448 9922'
+    },
+    items: [
+      { id: 'item-c4', menuItemId: 'm6', name: 'Punta de Anca Madurada al Carbón', unitPrice: 68000, quantity: 2, taxRate: 0.08, station: 'parrilla', status: 'served', notes: 'Término 3/4', addedAt: '13:30' },
+      { id: 'item-c5', menuItemId: 'm7', name: 'Hamburguesa Aurora Trufada', unitPrice: 39000, quantity: 2, taxRate: 0.08, station: 'cocina_caliente', status: 'served', addedAt: '13:30' },
+      { id: 'item-c6', menuItemId: 'm11', name: 'Cóctel Ron Medellín Pasión 8 Años', unitPrice: 32000, quantity: 4, taxRate: 0.08, station: 'barra_bebidas', status: 'served', addedAt: '13:35' }
+    ],
+    subtotal: 316667,
+    taxImpoconsumo: 25333,
+    taxIva: 0,
+    tipAmount: 34200,
+    discountAmount: 0,
+    total: 376200,
+    status: 'completed',
+    isParked: false,
+    paymentMethod: 'efectivo',
+    amountPaid: 400000,
+    changeDue: 23800,
+    requiresElectronicInvoice: false,
+    dianDocumentType: 'POS01',
+    dianInvoiceNumber: 'POS-1043',
+    dianStatus: 'approved_by_dian',
+    createdAt: new Date(Date.now() - 3 * 3600000).toISOString(),
+    completedAt: new Date(Date.now() - 2.5 * 3600000).toISOString()
+  },
+  {
+    id: 'ord-comp-3',
+    orderNumber: 'POS-1042',
+    orderType: 'takeout',
+    tableName: 'Barra / Rápida',
+    waiterId: 'w-2',
+    waiterName: 'Valentina Ríos',
+    guestsCount: 1,
+    customer: {
+      documentType: 'CC',
+      documentNumber: '1037612984',
+      fullName: 'Daniela Salazar',
+      email: 'daniela.salazar@outlook.com',
+      phone: '301 884 1120'
+    },
+    items: [
+      { id: 'item-c7', menuItemId: 'm1', name: 'Empanadas de Lomo en Masa de Maíz Capio (x4)', unitPrice: 22000, quantity: 2, taxRate: 0.08, station: 'cocina_caliente', status: 'served', addedAt: '14:15' },
+      { id: 'item-c8', menuItemId: 'm10', name: 'Cerveza Artesanal IPA Monserrate', unitPrice: 16000, quantity: 2, taxRate: 0.08, station: 'barra_bebidas', status: 'served', addedAt: '14:15' }
+    ],
+    subtotal: 70370,
+    taxImpoconsumo: 5630,
+    taxIva: 0,
+    tipAmount: 7600,
+    discountAmount: 0,
+    total: 83600,
+    status: 'completed',
+    isParked: false,
+    paymentMethod: 'transferencia_bancolombia',
+    amountPaid: 83600,
+    changeDue: 0,
+    requiresElectronicInvoice: false,
+    dianDocumentType: 'POS01',
+    dianInvoiceNumber: 'POS-1042',
+    dianStatus: 'approved_by_dian',
+    createdAt: new Date(Date.now() - 2 * 3600000).toISOString(),
+    completedAt: new Date(Date.now() - 1.8 * 3600000).toISOString()
+  },
+  {
+    id: 'ord-comp-4',
+    orderNumber: 'DOM-701',
+    orderType: 'delivery',
+    tableName: 'Domicilio #DOM-701',
+    waiterId: 'w-2',
+    waiterName: 'Call Center',
+    guestsCount: 2,
+    customer: {
+      documentType: 'CC',
+      documentNumber: '43920112',
+      fullName: 'Mariana Duque Gómez',
+      email: 'mariana.duque@hotmail.com',
+      phone: '312 994 3310'
+    },
+    items: [
+      { id: 'item-c9', menuItemId: 'm7', name: 'Hamburguesa Aurora Trufada', unitPrice: 39000, quantity: 2, taxRate: 0.08, station: 'cocina_caliente', status: 'served', notes: 'Sin cebolla', addedAt: '14:40' },
+      { id: 'item-c10', menuItemId: 'm9', name: 'Limonada de Coco Cremosa', unitPrice: 14000, quantity: 2, taxRate: 0.08, station: 'barra_bebidas', status: 'served', addedAt: '14:40' }
+    ],
+    subtotal: 98148,
+    taxImpoconsumo: 7852,
+    taxIva: 0,
+    tipAmount: 0,
+    discountAmount: 0,
+    total: 106000,
+    status: 'completed',
+    isParked: false,
+    paymentMethod: 'nequi',
+    amountPaid: 106000,
+    changeDue: 0,
+    requiresElectronicInvoice: false,
+    dianDocumentType: 'POS01',
+    dianInvoiceNumber: 'POS-1041',
+    dianStatus: 'approved_by_dian',
+    createdAt: new Date(Date.now() - 1.5 * 3600000).toISOString(),
+    completedAt: new Date(Date.now() - 1.2 * 3600000).toISOString()
+  },
+  {
+    id: 'ord-comp-5',
+    orderNumber: 'POS-1040',
+    orderType: 'dine_in',
+    tableId: 't6',
+    tableName: 'Mesa 06 (VIP)',
+    waiterId: 'w-1',
+    waiterName: 'Mateo Gómez',
+    guestsCount: 6,
+    customer: {
+      documentType: 'NIT',
+      documentNumber: '901.442.110-8',
+      fullName: 'ESTRATEGIA DIGITAL COLOMBIA SAS',
+      email: 'contabilidad@estrategiadigital.co',
+      phone: '318 440 2299'
+    },
+    items: [
+      { id: 'item-c11', menuItemId: 'm5', name: 'Tomahawk Steak Prime (1.200g)', unitPrice: 185000, quantity: 2, taxRate: 0.08, station: 'parrilla', status: 'served', notes: 'Término 1/2 sellado al romero', addedAt: '15:10' },
+      { id: 'item-c12', menuItemId: 'm3', name: 'Chicharrón Crujiente en Reducción de Panela', unitPrice: 34000, quantity: 2, taxRate: 0.08, station: 'cocina_caliente', status: 'served', addedAt: '15:10' },
+      { id: 'item-c13', menuItemId: 'm12', name: 'Gin Tonic Botánico Selva Andina', unitPrice: 38000, quantity: 4, taxRate: 0.08, station: 'barra_bebidas', status: 'served', addedAt: '15:15' },
+      { id: 'item-c14', menuItemId: 'm14', name: 'Milhoja de Caramelo Salado & Guanábana', unitPrice: 19000, quantity: 3, taxRate: 0.08, station: 'postres', status: 'served', addedAt: '15:50' }
+    ],
+    subtotal: 691667,
+    taxImpoconsumo: 55333,
+    taxIva: 0,
+    tipAmount: 74700,
+    discountAmount: 0,
+    total: 821700,
+    status: 'completed',
+    isParked: false,
+    paymentMethod: 'datafono',
+    amountPaid: 821700,
+    changeDue: 0,
+    requiresElectronicInvoice: true,
+    dianDocumentType: '01',
+    dianInvoiceNumber: 'FE-01040',
+    dianCufe: '4a8b792e3c4d5f6a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a',
+    dianQrCode: 'https://catalogo-vpfe.dian.gov.co/document/searchqr?documentkey=4a8b792e3c4d5f6a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a',
+    dianStatus: 'approved_by_dian',
+    createdAt: new Date(Date.now() - 1 * 3600000).toISOString(),
+    completedAt: new Date(Date.now() - 0.5 * 3600000).toISOString()
+  },
+  {
+    id: 'ord-comp-6',
+    orderNumber: 'POS-1039',
+    orderType: 'dine_in',
+    tableId: 't2',
+    tableName: 'Mesa 02',
+    waiterId: 'w-1',
+    waiterName: 'Mateo Gómez',
+    guestsCount: 2,
+    customer: {
+      documentType: 'CC',
+      documentNumber: '71889201',
+      fullName: 'Santiago Henao',
+      email: 'santiago.henao@epm.com.co',
+      phone: '316 771 0022'
+    },
+    items: [
+      { id: 'item-c15', menuItemId: 'm8', name: 'Salmón del Pacífico en Costra de Almendras', unitPrice: 56000, quantity: 2, taxRate: 0.08, station: 'cocina_caliente', status: 'served', addedAt: '16:00' },
+      { id: 'item-c16', menuItemId: 'm9', name: 'Limonada de Coco Cremosa', unitPrice: 14000, quantity: 2, taxRate: 0.08, station: 'barra_bebidas', status: 'served', addedAt: '16:00' }
+    ],
+    subtotal: 129630,
+    taxImpoconsumo: 10370,
+    taxIva: 0,
+    tipAmount: 14000,
+    discountAmount: 0,
+    total: 154000,
+    status: 'completed',
+    isParked: false,
+    paymentMethod: 'efectivo',
+    amountPaid: 160000,
+    changeDue: 6000,
+    requiresElectronicInvoice: false,
+    dianDocumentType: 'POS01',
+    dianInvoiceNumber: 'POS-1039',
+    dianStatus: 'approved_by_dian',
+    createdAt: new Date(Date.now() - 0.4 * 3600000).toISOString(),
+    completedAt: new Date(Date.now() - 0.2 * 3600000).toISOString()
+  }
+];
+
+export const INITIAL_Z_REPORTS: ZReportClose[] = [
+  {
+    id: 'z-prev-1',
+    consecutiveNumber: 'Z-20260827-01',
+    branchId: 'branch-med-01',
+    date: '27/08/2026',
+    openedAt: '08:00:00',
+    closedAt: '23:45:10',
+    cashierName: 'Valentina Ríos (Cajera Principal)',
+    initialCashFloat: 200000,
+    grossSales: 3420000,
+    discountsTotal: 0,
+    netSales: 3109091,
+    taxImpoconsumo8: 248727,
+    taxIva19: 0,
+    exemptSales: 0,
+    voluntaryTips: 310909,
+    cashSales: 1250000,
+    cardSales: 1560000,
+    transferSales: 610000,
+    deliveryPlatformSales: 450000,
+    initialInvoiceNumber: 'POS-1010',
+    finalInvoiceNumber: 'POS-1038',
+    totalInvoicesIssued: 29,
+    electronicInvoicesCount: 8,
+    posDocumentsCount: 21,
+    cancelledInvoicesCount: 0,
+    expectedCashInDrawer: 1450000,
+    actualCashInDrawer: 1450000,
+    cashDifference: 0,
+    isBalanced: true,
+    notes: 'Cierre fiscal sin descuadres. DIAN sincronizado 100%.'
+  }
+];
+
+export const INITIAL_DELIVERIES: DeliveryOrder[] = [
+  {
+    id: 'del-1',
+    orderNumber: 'DOM-891',
+    customerId: 'cust-1',
+    customerName: 'Andrés Felipe Morales',
+    customerPhone: '314 559 8812',
+    deliveryAddress: {
+      id: 'addr-1-1',
+      alias: 'Apto Poblado (Casa)',
+      address: 'Cl. 10 # 32 - 45, Edificio Mirador',
+      neighborhood: 'El Poblado',
+      city: 'Medellín',
+      referenceNotes: 'Torre 2, Apto 804. Timbre 804.'
+    },
+    items: [
+      { id: 'doi-1', menuItemId: 'm5', name: 'Costillas San Luis BBQ de Guayaba', unitPrice: 56000, quantity: 1, taxRate: 0.08, station: 'parrilla', status: 'ready', addedAt: '20:10' },
+      { id: 'doi-2', menuItemId: 'm1', name: 'Empanaditas Criollas con Ají (x4)', unitPrice: 18000, quantity: 1, taxRate: 0.08, station: 'cocina_caliente', status: 'ready', addedAt: '20:10' },
+      { id: 'doi-3', menuItemId: 'm9', name: 'Limonada de Coco Cremosa', unitPrice: 14000, quantity: 2, taxRate: 0.08, station: 'barra_bebidas', status: 'ready', addedAt: '20:10' }
+    ],
+    subtotal: 94444,
+    taxAmount: 7556,
+    deliveryFee: 6000,
+    tipAmount: 5000,
+    total: 113000,
+    paymentMethod: 'transferencia_bancolombia',
+    paymentStatus: 'collected',
+    bifurcation: 'local_receipt', // Direct ESC/POS thermal print
+    status: 'in_transit',
+    driverId: 'drv-1',
+    driverName: 'Juan David Osorio',
+    createdAt: new Date(Date.now() - 35 * 60000).toISOString(),
+    dispatchedAt: new Date(Date.now() - 15 * 60000).toISOString(),
+    estimatedDeliveryTime: '20:50'
+  },
+  {
+    id: 'del-2',
+    orderNumber: 'DOM-892',
+    customerId: 'cust-3',
+    customerName: 'Carolina Echeverri',
+    customerPhone: '311 340 1289',
+    deliveryAddress: {
+      id: 'addr-3-1',
+      alias: 'Casa Envigado',
+      address: 'Cl. 37 Sur # 27A - 12',
+      neighborhood: 'Jardines',
+      city: 'Envigado',
+      referenceNotes: 'Casa esquinera blanca'
+    },
+    items: [
+      { id: 'doi-4', menuItemId: 'm7', name: 'Hamburguesa Aurora Trufada', unitPrice: 39000, quantity: 2, taxRate: 0.08, station: 'cocina_caliente', status: 'cooking', addedAt: '20:35' },
+      { id: 'doi-5', menuItemId: 'm9', name: 'Limonada de Coco Cremosa', unitPrice: 14000, quantity: 2, taxRate: 0.08, station: 'barra_bebidas', status: 'ready', addedAt: '20:35' }
+    ],
+    subtotal: 98148,
+    taxAmount: 7852,
+    deliveryFee: 7000,
+    tipAmount: 5000,
+    total: 118000,
+    paymentMethod: 'efectivo',
+    paymentStatus: 'pending',
+    bifurcation: 'local_receipt',
+    status: 'in_kitchen',
+    driverId: 'drv-3',
+    driverName: 'Sebastián Betancur',
+    createdAt: new Date(Date.now() - 4 * 60000).toISOString(),
+    estimatedDeliveryTime: '21:15'
+  }
+];
+
+export const INITIAL_USERS: User[] = [
+  {
+    id: 'usr-1',
+    name: 'Isaías',
+    username: 'isaias',
+    email: 'isaias@auroragastro.co',
+    role: 'superadmin',
+    roleLabel: 'Super Administrador / Propietario',
+    pin: '1234',
+    avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+    branchId: 'branch-med-01',
+    phone: '+57 314 892 4410',
+    badgeCode: 'AUR-001',
+    permissions: [
+      'pos',
+      'reports_z',
+      'expenses',
+      'inventory',
+      'finance',
+      'waiter_orders',
+      'kds',
+      'deliveries',
+      'drivers',
+      'waiter_shifts',
+      'ai_copilot',
+      'superadmin'
+    ]
+  },
+  {
+    id: 'usr-2',
+    name: 'Valentina Ríos',
+    username: 'caja',
+    email: 'caja.principal@auroragastro.co',
+    role: 'cajero',
+    roleLabel: 'Cajera Principal & DIAN POS',
+    pin: '2468',
+    avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
+    branchId: 'branch-med-01',
+    phone: '+57 301 445 8921',
+    badgeCode: 'AUR-002',
+    permissions: ['pos', 'reports_z', 'expenses', 'finance', 'waiter_orders', 'ai_copilot']
+  },
+  {
+    id: 'usr-3',
+    name: 'Mateo Gómez',
+    username: 'mesero',
+    email: 'mateo.gomez@auroragastro.co',
+    role: 'mesero',
+    roleLabel: 'Capitán de Salón & Comandas',
+    pin: '1122',
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+    branchId: 'branch-med-01',
+    phone: '+57 320 891 2234',
+    badgeCode: 'AUR-003',
+    permissions: ['waiter_orders', 'waiter_shifts', 'pos']
+  },
+  {
+    id: 'usr-4',
+    name: 'Carlos Mendoza ("El Paisa")',
+    username: 'chef',
+    email: 'cocina@auroragastro.co',
+    role: 'cocinero',
+    roleLabel: 'Chef Ejecutivo & KDS Cocina',
+    pin: '9988',
+    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+    branchId: 'branch-med-01',
+    phone: '+57 318 667 9901',
+    badgeCode: 'AUR-004',
+    permissions: ['kds', 'inventory']
+  },
+  {
+    id: 'usr-5',
+    name: 'Julián Castro',
+    username: 'delivery',
+    email: 'domicilios@auroragastro.co',
+    role: 'repartidor',
+    roleLabel: 'Coordinador de Domicilios',
+    pin: '5544',
+    avatar: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150&auto=format&fit=crop&q=80',
+    branchId: 'branch-med-01',
+    phone: '+57 312 334 5511',
+    badgeCode: 'AUR-005',
+    permissions: ['deliveries', 'drivers']
+  }
+];
