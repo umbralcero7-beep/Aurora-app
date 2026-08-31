@@ -225,3 +225,42 @@ export async function generateDianInvoiceUbl(
     issueTime
   };
 }
+
+export interface SendInvoiceEmailResponse {
+  success: boolean;
+  messageId?: string;
+  recipient?: string;
+  invoiceNumber?: string;
+  isEthereal?: boolean;
+  previewUrl?: string | null;
+  deliveryStatus?: string;
+  error?: string;
+  latencyMs?: number;
+}
+
+export async function sendDianInvoiceEmailApi(
+  order: PosOrder,
+  branch: BranchConfig,
+  recipientEmail: string,
+  xmlContent?: string
+): Promise<SendInvoiceEmailResponse> {
+  try {
+    const res = await fetch('/api/dian/send-invoice-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        recipientEmail,
+        order,
+        branch,
+        xmlContent
+      })
+    });
+    const data = await res.json();
+    return data;
+  } catch (err: any) {
+    return {
+      success: false,
+      error: err?.message || 'Error de conexión con el servidor de mensajería fiscal.'
+    };
+  }
+}

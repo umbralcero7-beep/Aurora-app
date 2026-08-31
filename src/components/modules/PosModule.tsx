@@ -88,15 +88,61 @@ export const PosModule: React.FC = () => {
     return selectedZone === 'all' || t.zone === selectedZone;
   });
 
-  const handleQuickCash = (amount: number) => {
+  const cartTotalRounded = Math.round(cartTotal);
+
+  const handleAddCash = (amount: number) => {
+    setCashGiven((prev) => (Number(prev) || 0) + amount);
+  };
+
+  const handleSetExactCash = () => {
+    setCashGiven(cartTotalRounded);
+  };
+
+  const handleSetCashAmount = (amount: number) => {
     setCashGiven(amount);
   };
 
-  const handleExactCash = () => {
-    setCashGiven(Math.round(cartTotal));
+  const handleClearCash = () => {
+    setCashGiven(0);
   };
 
-  const changeDue = Math.max(0, cashGiven - Math.round(cartTotal));
+  const changeDue = Math.max(0, (cashGiven || 0) - cartTotalRounded);
+  const cashShortage = Math.max(0, cartTotalRounded - (cashGiven || 0));
+
+  // Compute smart suggested banknote amounts for rapid 1-touch cashier checkout
+  const suggestedCashPresets = React.useMemo(() => {
+    if (cartTotalRounded <= 0) return [];
+    const presets = new Set<number>();
+    
+    // Always include exact
+    presets.add(cartTotalRounded);
+    
+    // Round to nearest 2,000
+    const next2k = Math.ceil(cartTotalRounded / 2000) * 2000;
+    if (next2k > cartTotalRounded) presets.add(next2k);
+
+    // Round to nearest 5,000
+    const next5k = Math.ceil(cartTotalRounded / 5000) * 5000;
+    if (next5k > cartTotalRounded) presets.add(next5k);
+
+    // Round to nearest 10,000
+    const next10k = Math.ceil(cartTotalRounded / 10000) * 10000;
+    if (next10k > cartTotalRounded) presets.add(next10k);
+
+    // Round to nearest 20,000
+    const next20k = Math.ceil(cartTotalRounded / 20000) * 20000;
+    if (next20k > cartTotalRounded) presets.add(next20k);
+
+    // Round to nearest 50,000
+    const next50k = Math.ceil(cartTotalRounded / 50000) * 50000;
+    if (next50k > cartTotalRounded) presets.add(next50k);
+
+    // Round to nearest 100,000
+    const next100k = Math.ceil(cartTotalRounded / 100000) * 100000;
+    if (next100k > cartTotalRounded) presets.add(next100k);
+
+    return Array.from(presets).sort((a, b) => a - b).slice(0, 5);
+  }, [cartTotalRounded]);
 
   const handleCompleteCheckout = async () => {
     if (cartItems.length === 0) return;
@@ -110,9 +156,13 @@ export const PosModule: React.FC = () => {
         }
       : undefined;
 
+    const finalCashPaid = paymentMethod === 'efectivo' 
+      ? (cashGiven > 0 ? cashGiven : cartTotalRounded) 
+      : cartTotalRounded;
+
     const completed = await checkoutOrder(
       paymentMethod,
-      paymentMethod === 'efectivo' ? (cashGiven || Math.round(cartTotal)) : Math.round(cartTotal),
+      finalCashPaid,
       requiresFE,
       customerData
     );
@@ -741,52 +791,141 @@ export const PosModule: React.FC = () => {
                 </div>
               </div>
 
-              {/* Cash Denominations ($10k, $20k, $50k, $100k, Exacto) */}
+              {/* Cash Payment Flow: Accumulating Bills, Smart Presets & Live Change */}
               {paymentMethod === 'efectivo' && (
-                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-4">
+                  {/* Header & Quick Exact / Clear */}
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0E4D82]">Dinero Recibido</span>
-                    <button
-                      onClick={handleExactCash}
-                      className="text-xs font-bold text-[#D9784D] hover:underline"
-                    >
-                      Paga Exacto (${Math.round(cartTotal ?? 0).toLocaleString()})
-                    </button>
+                    <div>
+                      <span className="text-xs font-bold text-[#0E4D82] block">Efectivo Recibido</span>
+                      <span className="text-[10px] text-slate-500">Toque los billetes para sumarlos progresivamente</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleClearCash}
+                        className="px-2.5 py-1 text-[11px] font-bold text-slate-500 hover:text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
+                      >
+                        Limpiar (C)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSetExactCash}
+                        className="px-2.5 py-1 text-[11px] font-bold text-white bg-[#D9784D] hover:bg-[#c6683e] rounded-lg shadow-xs transition-colors"
+                      >
+                        Pagar Exacto (${cartTotalRounded.toLocaleString('es-CO')})
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-2">
-                    {[10000, 20000, 50000, 100000].map((denom) => (
-                      <button
-                        key={denom}
-                        onClick={() => handleQuickCash(denom)}
-                        className="py-2.5 px-2 rounded-xl bg-white border border-slate-300 font-mono font-bold text-xs text-[#0E4D82] hover:bg-[#5D8AA8]/15 hover:border-[#5D8AA8] shadow-sm transition-all active:scale-95"
-                        style={{ minHeight: '48px' }}
-                      >
-                        ${(denom / 1000)}k COP
-                      </button>
-                    ))}
+                  {/* Banknote Denominations (COP) - Sum on Click */}
+                  <div>
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1.5">
+                      Sumar Billetes Recibidos (+):
+                    </span>
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                      {[
+                        { amount: 2000, label: '+$2k', bg: 'hover:border-cyan-500 hover:bg-cyan-50/50', badge: 'bg-cyan-100 text-cyan-800' },
+                        { amount: 5000, label: '+$5k', bg: 'hover:border-amber-600 hover:bg-amber-50/50', badge: 'bg-amber-100 text-amber-900' },
+                        { amount: 10000, label: '+$10k', bg: 'hover:border-rose-500 hover:bg-rose-50/50', badge: 'bg-rose-100 text-rose-800' },
+                        { amount: 20000, label: '+$20k', bg: 'hover:border-orange-500 hover:bg-orange-50/50', badge: 'bg-orange-100 text-orange-800' },
+                        { amount: 50000, label: '+$50k', bg: 'hover:border-purple-500 hover:bg-purple-50/50', badge: 'bg-purple-100 text-purple-800' },
+                        { amount: 100000, label: '+$100k', bg: 'hover:border-emerald-600 hover:bg-emerald-50/50', badge: 'bg-emerald-100 text-emerald-800' }
+                      ].map((denom) => (
+                        <button
+                          key={denom.amount}
+                          type="button"
+                          onClick={() => handleAddCash(denom.amount)}
+                          className={`py-2 px-1 rounded-xl bg-white border border-slate-300 font-mono font-extrabold text-xs text-[#0E4D82] shadow-xs transition-all active:scale-95 flex flex-col items-center justify-center gap-0.5 ${denom.bg}`}
+                          style={{ minHeight: '52px' }}
+                        >
+                          <span className="text-xs">{denom.label}</span>
+                          <span className={`text-[8.5px] px-1 rounded font-sans font-bold ${denom.badge}`}>COP</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
+
+                  {/* Smart Suggested Total Presets (1-Touch) */}
+                  {suggestedCashPresets.length > 0 && (
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1.5">
+                        Monto Directo Sugerido (Fijar valor):
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {suggestedCashPresets.map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => handleSetCashAmount(preset)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all border ${
+                              cashGiven === preset
+                                ? 'bg-[#0E4D82] text-white border-[#0E4D82] shadow-xs'
+                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                            }`}
+                          >
+                            ${preset.toLocaleString('es-CO')}
+                            {preset === cartTotalRounded && <span className="ml-1 text-[9px] font-sans font-normal opacity-80">(Exacto)</span>}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Manual input */}
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-500">$</span>
+                  <div className="flex items-center gap-2 bg-white p-2 border border-slate-300 rounded-xl focus-within:ring-2 focus-within:ring-[#D9784D]">
+                    <span className="text-xs font-bold text-slate-500 pl-1">Total Entregado: $</span>
                     <input
                       id="input-cash-given"
                       type="number"
                       value={cashGiven || ''}
                       onChange={(e) => setCashGiven(Number(e.target.value))}
-                      placeholder="Monto entregado..."
-                      className="flex-1 p-2 bg-white border border-slate-300 rounded-xl font-mono text-sm font-bold text-[#0E4D82] focus:ring-2 focus:ring-[#D9784D]"
+                      placeholder="0"
+                      className="flex-1 bg-transparent border-none font-mono text-base font-extrabold text-[#0E4D82] focus:outline-none"
                     />
+                    <span className="text-xs font-bold text-slate-400 pr-2">COP</span>
                   </div>
 
-                  {/* Real-time Change calculation */}
-                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between">
-                    <span className="text-xs font-bold text-emerald-800">Cambio / Vuelto:</span>
-                    <span className="font-['Outfit'] font-extrabold text-base text-emerald-700">
-                      ${(changeDue ?? 0).toLocaleString()} COP
-                    </span>
-                  </div>
+                  {/* Live Dynamic Change / Vueltas Display */}
+                  {cashGiven >= cartTotalRounded && (
+                    <div className="p-3.5 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between shadow-xs">
+                      <div>
+                        <span className="text-xs font-bold text-emerald-900 block">CAMBIO / VUELTO A ENTREGAR</span>
+                        <span className="text-[10px] text-emerald-700">
+                          Recibido: ${cashGiven.toLocaleString('es-CO')} COP • Cuenta: ${cartTotalRounded.toLocaleString('es-CO')} COP
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-['Outfit'] font-black text-xl text-emerald-700 block">
+                          ${changeDue.toLocaleString('es-CO')}
+                        </span>
+                        <span className="text-[10px] font-bold text-emerald-600">COP</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {cashGiven > 0 && cashGiven < cartTotalRounded && (
+                    <div className="p-3.5 bg-rose-50 border border-rose-300 rounded-xl flex items-center justify-between shadow-xs">
+                      <div>
+                        <span className="text-xs font-bold text-rose-900 block">DINERO INSUFICIENTE</span>
+                        <span className="text-[10px] text-rose-700">
+                          Faltan <strong className="font-bold">${cashShortage.toLocaleString('es-CO')} COP</strong> para completar el total (${cartTotalRounded.toLocaleString('es-CO')})
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-['Outfit'] font-black text-lg text-rose-700 block">
+                          -${cashShortage.toLocaleString('es-CO')}
+                        </span>
+                        <span className="text-[10px] font-bold text-rose-600">FALTANTE</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {cashGiven === 0 && (
+                    <div className="p-2.5 bg-slate-100 rounded-xl text-center text-xs text-slate-600">
+                      💡 Toque los billetes para sumar lo entregado por el cliente o presione <strong>Pagar Exacto</strong>.
+                    </div>
+                  )}
                 </div>
               )}
 

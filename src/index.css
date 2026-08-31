@@ -77,3 +77,79 @@ html, body, #root {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #D9784D;
 }
+
+/* =========================================================================
+   DEDICATED POS THERMAL PRINTER STYLES (58mm / 80mm - Lexa 58IIH, Epson, etc.)
+   ========================================================================= */
+@media print {
+  @page {
+    margin: 0mm !important;
+    size: auto;
+  }
+
+  /* Hide entire application shell and modal frame */
+  body, html {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* Only make the pure thermal receipt container visible and anchored */
+  #thermal-receipt-printable,
+  #thermal-receipt-printable * {
+    visibility: visible !important;
+  }
+
+  #thermal-receipt-printable {
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    font-family: 'JetBrains Mono', 'Courier New', Courier, monospace !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* 58mm Paper (Lexa 58IIH, Mini POS) - 48mm printable area / 32 cols */
+  #thermal-receipt-printable.paper-58mm {
+    width: 58mm !important;
+    max-width: 58mm !important;
+    padding: 1mm 1.5mm 4mm 1.5mm !important;
+    font-size: 10px !important;
+    line-height: 1.15 !important;
+  }
+
+  /* 80mm Paper (Standard POS) - 72mm printable area / 48 cols */
+  #thermal-receipt-printable.paper-80mm {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    padding: 2mm 3mm 6mm 3mm !important;
+    font-size: 11.5px !important;
+    line-height: 1.25 !important;
+  }
+
+  #thermal-receipt-printable img {
+    image-rendering: pixelated !important;
+    filter: grayscale(100%) contrast(200%) !important;
+  }
+
+  /* Prevent page breaks inside receipt sections */
+  #thermal-receipt-printable .no-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}

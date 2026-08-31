@@ -43,7 +43,7 @@ import {
   INITIAL_USERS
 } from '../data/initialData';
 import { generateClientLicenseSerial } from '../data/modulesPricing';
-import { generateDianInvoiceUbl } from '../utils/dianUbl';
+import { generateDianInvoiceUbl, sendDianInvoiceEmailApi, SendInvoiceEmailResponse } from '../utils/dianUbl';
 import { sounds } from '../utils/audio';
 
 export interface PosCartItem extends OrderItem {}
@@ -88,6 +88,7 @@ interface AuroraContextType {
     requiresFE: boolean,
     customerData?: { documentType: string; documentNumber: string; fullName: string; email: string; phone: string }
   ) => Promise<PosOrder>;
+  sendDianEmail: (order: PosOrder, emailOverride?: string) => Promise<SendInvoiceEmailResponse>;
   sendComandaToKitchen: (
     table: RestaurantTable | null,
     items: { item: MenuItem; quantity: number; notes?: string }[],
@@ -470,7 +471,39 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       'dian'
     );
 
+    // Auto-dispatch invoice email if customer email provided
+    if (customerData?.email && customerData.email.includes('@')) {
+      sendDianInvoiceEmailApi(newOrder, activeBranch, customerData.email, dianResult.signedXml)
+        .then(emailRes => {
+          if (emailRes.success) {
+            triggerLiveEvent(
+              'Factura Electrónica Enviada por Correo',
+              `Factura ${invNum} enviada a ${customerData.email} (${emailRes.deliveryStatus || 'Exitoso'})`,
+              'dian'
+            );
+          }
+        })
+        .catch(err => console.warn('DIAN Email background send error:', err));
+    }
+
     return newOrder;
+  };
+
+  const sendDianEmail = async (order: PosOrder, emailOverride?: string): Promise<SendInvoiceEmailResponse> => {
+    const targetEmail = emailOverride || order.customer?.email;
+    if (!targetEmail || !targetEmail.includes('@')) {
+      return { success: false, error: 'No se especificó una dirección de correo válida.' };
+    }
+    const dianResult = await generateDianInvoiceUbl(order, activeBranch, activeBranch.dianResolution);
+    const result = await sendDianInvoiceEmailApi(order, activeBranch, targetEmail, dianResult.signedXml);
+    if (result.success) {
+      triggerLiveEvent(
+        'Factura Electrónica Enviada por Correo',
+        `Factura ${order.dianInvoiceNumber || order.orderNumber} enviada a ${targetEmail} (${result.deliveryStatus || 'Exitoso'})`,
+        'dian'
+      );
+    }
+    return result;
   };
 
   const sendComandaToKitchen = (
@@ -1417,6 +1450,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         cartTotal,
 
         checkoutOrder,
+        sendDianEmail,
         sendComandaToKitchen,
         parkCurrentOrder,
         parkedOrders,

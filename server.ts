@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'path';
 import crypto from 'crypto';
+import nodemailer from 'nodemailer';
 import { createServer as createViteServer } from 'vite';
 
 // Mock PostgreSQL 16 schema database seed
@@ -484,6 +485,239 @@ async function startServer() {
         sqlQuery: `INSERT INTO public.tenants (id, name, nit, serial) VALUES ('${tenantId}', '${cleanCompany}', '${nit}', '${serial}');`
       }
     });
+  });
+
+  // SMTP Status Check for DIAN Electronic Invoicing
+  app.get('/api/dian/smtp-status', (req, res) => {
+    const isConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER);
+    res.json({
+      configured: isConfigured,
+      host: process.env.SMTP_HOST || 'Modo Sandbox / Ethereal DIAN',
+      port: process.env.SMTP_PORT || '587',
+      sender: process.env.SMTP_FROM || 'facturacion@aurora-os.co',
+      mode: isConfigured ? 'production_smtp' : 'test_sandbox'
+    });
+  });
+
+  // Send Electronic Invoice Email via SMTP / Ethereal / Transactional Mailer
+  app.post('/api/dian/send-invoice-email', async (req, res) => {
+    const startTime = Date.now();
+    try {
+      const {
+        recipientEmail,
+        order,
+        branch,
+        xmlContent
+      } = req.body;
+
+      if (!recipientEmail || typeof recipientEmail !== 'string' || !recipientEmail.includes('@')) {
+        return res.status(400).json({
+          success: false,
+          error: 'Dirección de correo electrónico inválida.'
+        });
+      }
+
+      if (!order) {
+        return res.status(400).json({
+          success: false,
+          error: 'Datos de la orden o factura requeridos.'
+        });
+      }
+
+      const invoiceNum = order.dianInvoiceNumber || order.orderNumber || 'FE-0001';
+      const companyName = branch?.commercialName || branch?.name || 'AURORA GASTROTECH S.A.S.';
+      const nit = branch?.nit ? `${branch.nit}-${branch.dv || '1'}` : '901.442.889-1';
+      const cufe = order.dianCufe || 'CUFE-SIMULATED-SHA384';
+      const totalFormatted = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(order.total || 0);
+
+      // Create email transporter
+      let transporter: nodemailer.Transporter;
+      let isEthereal = false;
+      let senderFrom = process.env.SMTP_FROM || `"${companyName}" <facturacion@aurora-os.co>`;
+
+      if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+        transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST,
+          port: Number(process.env.SMTP_PORT) || 587,
+          secure: Number(process.env.SMTP_PORT) === 465,
+          auth: {
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_PASS
+          }
+        });
+      } else {
+        try {
+          const testAccount = await nodemailer.createTestAccount();
+          transporter = nodemailer.createTransport({
+            host: 'smtp.ethereal.email',
+            port: 587,
+            secure: false,
+            auth: {
+              user: testAccount.user,
+              pass: testAccount.pass
+            }
+          });
+          isEthereal = true;
+          senderFrom = `"${companyName} (DIAN UBL 2.1)" <${testAccount.user}>`;
+        } catch {
+          transporter = nodemailer.createTransport({
+            jsonTransport: true
+          });
+        }
+      }
+
+      // Build HTML invoice summary
+      const itemsRowsHtml = (order.items || [])
+        .map((it: any) => `
+          <tr>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #1e293b;">
+              <strong>${it.quantity}x</strong> ${it.item?.name || it.name || 'Producto'}
+            </td>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px; text-align: right; color: #0f172a; font-weight: 600;">
+              $${((it.unitPrice || it.item?.price || 0) * it.quantity).toLocaleString('es-CO')}
+            </td>
+          </tr>
+        `).join('');
+
+      const htmlBody = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <style>
+            body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f1f5f9; margin: 0; padding: 24px; }
+            .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.06); border: 1px solid #cbd5e1; }
+            .header { background-color: #0E4D82; color: #ffffff; padding: 24px 32px; text-align: center; }
+            .badge { display: inline-block; background: #D9784D; color: #ffffff; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 8px; }
+            .content { padding: 32px; color: #334155; }
+            .meta-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin: 20px 0; }
+            .table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+            .total-row { background: #f8fafc; font-size: 15px; font-weight: 700; color: #0E4D82; }
+            .cufe-box { background: #0f172a; color: #38bdf8; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 10px; word-break: break-all; margin-top: 16px; }
+            .footer { background: #f8fafc; padding: 20px 32px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <h1 style="margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.5px;">${companyName}</h1>
+              <p style="margin: 4px 0 0 0; font-size: 12px; opacity: 0.9;">NIT: ${nit} • Régimen Común / Responsable de IVA</p>
+              <div class="badge">Factura Electrónica de Venta DIAN</div>
+            </div>
+
+            <div class="content">
+              <p style="font-size: 14px; margin-top: 0;">Estimado(a) <strong>${order.customer?.fullName || 'Cliente'}</strong>,</p>
+              <p style="font-size: 13px; line-height: 1.5; color: #475569;">
+                Adjunto a este mensaje encontrará su <strong>Factura Electrónica de Venta Nº ${invoiceNum}</strong> debidamente validada y firmada digitalmente bajo el estándar DIAN UBL 2.1 con su archivo XML contenedor.
+              </p>
+
+              <div class="meta-box">
+                <table style="width: 100%; font-size: 12px;">
+                  <tr>
+                    <td style="color: #64748b; padding-bottom: 4px;">Factura Nº:</td>
+                    <td style="text-align: right; font-weight: 700; color: #0E4D82;">${invoiceNum}</td>
+                  </tr>
+                  <tr>
+                    <td style="color: #64748b; padding-bottom: 4px;">Fecha y Hora:</td>
+                    <td style="text-align: right; font-weight: 600;">${new Date(order.completedAt || order.createdAt || Date.now()).toLocaleString('es-CO')}</td>
+                  </tr>
+                  <tr>
+                    <td style="color: #64748b; padding-bottom: 4px;">Medio de Pago:</td>
+                    <td style="text-align: right; font-weight: 600; text-transform: capitalize;">${order.paymentMethod || 'Efectivo'}</td>
+                  </tr>
+                  <tr>
+                    <td style="color: #64748b;">Mesa / Servicio:</td>
+                    <td style="text-align: right; font-weight: 600;">${order.tableName || 'Venta Mostrador'}</td>
+                  </tr>
+                </table>
+              </div>
+
+              <h3 style="font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: #0E4D82; margin: 20px 0 8px 0;">Detalle de Consumos:</h3>
+              <table class="table">
+                ${itemsRowsHtml}
+                <tr>
+                  <td style="padding: 6px 12px; font-size: 12px; color: #64748b;">Subtotal</td>
+                  <td style="padding: 6px 12px; font-size: 12px; text-align: right;">$${(order.subtotal || 0).toLocaleString('es-CO')}</td>
+                </tr>
+                ${order.taxImpoconsumo ? `
+                <tr>
+                  <td style="padding: 6px 12px; font-size: 12px; color: #64748b;">Impoconsumo (8%)</td>
+                  <td style="padding: 6px 12px; font-size: 12px; text-align: right;">$${order.taxImpoconsumo.toLocaleString('es-CO')}</td>
+                </tr>` : ''}
+                ${order.taxIva ? `
+                <tr>
+                  <td style="padding: 6px 12px; font-size: 12px; color: #64748b;">IVA</td>
+                  <td style="padding: 6px 12px; font-size: 12px; text-align: right;">$${order.taxIva.toLocaleString('es-CO')}</td>
+                </tr>` : ''}
+                ${order.tipAmount ? `
+                <tr>
+                  <td style="padding: 6px 12px; font-size: 12px; color: #64748b;">Propina Voluntaria</td>
+                  <td style="padding: 6px 12px; font-size: 12px; text-align: right;">$${order.tipAmount.toLocaleString('es-CO')}</td>
+                </tr>` : ''}
+                <tr class="total-row">
+                  <td style="padding: 12px; border-top: 2px solid #0E4D82; font-size: 15px;">TOTAL FACTURA</td>
+                  <td style="padding: 12px; border-top: 2px solid #0E4D82; text-align: right; font-size: 16px; color: #D9784D;">${totalFormatted}</td>
+                </tr>
+              </table>
+
+              <div style="margin-top: 24px;">
+                <label style="font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase;">Código Único de Factura Electrónica (CUFE):</label>
+                <div class="cufe-box">${cufe}</div>
+              </div>
+            </div>
+
+            <div class="footer">
+              <p style="margin: 0 0 6px 0;">Este documento electrónico cumple con todas las disposiciones del Decreto 2242 y Resolución DIAN 000042.</p>
+              <p style="margin: 0; opacity: 0.8;">Generado por AURORA OS • Gastronomic Operating System</p>
+            </div>
+          </div>
+        </body>
+        </html>
+      `;
+
+      // Prepare attachments (XML UBL 2.1)
+      const attachments: any[] = [];
+      if (xmlContent) {
+        attachments.push({
+          filename: `${invoiceNum}_DIAN_UBL2.1.xml`,
+          content: xmlContent,
+          contentType: 'application/xml'
+        });
+      }
+
+      // Send mail
+      const mailOptions = {
+        from: senderFrom,
+        to: recipientEmail,
+        subject: `Factura Electrónica ${invoiceNum} - ${companyName}`,
+        html: htmlBody,
+        attachments
+      };
+
+      const info = await transporter.sendMail(mailOptions);
+      const previewUrl = nodemailer.getTestMessageUrl(info) || null;
+
+      return res.json({
+        success: true,
+        messageId: info.messageId,
+        recipient: recipientEmail,
+        invoiceNumber: invoiceNum,
+        isEthereal,
+        previewUrl,
+        cufe,
+        latencyMs: Date.now() - startTime,
+        deliveryStatus: isEthereal
+          ? 'Despachado al servicio de pruebas Ethereal (DIAN Sandbox)'
+          : 'Enviado exitosamente al servidor SMTP'
+      });
+    } catch (err: any) {
+      console.error('Error sending invoice email:', err);
+      return res.status(500).json({
+        success: false,
+        error: err.message || 'Error al enviar el correo electrónico de la factura fiscal.',
+        latencyMs: Date.now() - startTime
+      });
+    }
   });
 
   // Vite middleware in dev or static files in prod

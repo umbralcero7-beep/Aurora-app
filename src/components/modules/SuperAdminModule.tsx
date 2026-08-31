@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAurora } from '../../context/AuroraContext';
 import { ModuleWrapper } from '../common/ModuleWrapper';
 import {
@@ -18,10 +18,17 @@ import {
   Usb,
   Zap,
   Check,
-  FolderCode
+  FolderCode,
+  Mail,
+  Send,
+  Loader2,
+  ExternalLink,
+  AlertCircle,
+  FileCheck
 } from 'lucide-react';
 import { promptPwaInstall, isPwaInstalled } from '../../utils/pwa';
 import { sounds } from '../../utils/audio';
+import { sendDianInvoiceEmailApi, SendInvoiceEmailResponse } from '../../utils/dianUbl';
 
 export const SuperAdminModule: React.FC = () => {
   const {
@@ -29,12 +36,75 @@ export const SuperAdminModule: React.FC = () => {
     activeBranch,
     setActiveBranch,
     updateBranchPrinterWidth,
-    liveEvents
+    liveEvents,
+    completedOrders
   } = useAurora();
 
-  const [activeTab, setActiveTab] = useState<'branches' | 'rust_core' | 'licensing' | 'pwa_install'>('branches');
+  const [activeTab, setActiveTab] = useState<'branches' | 'dian_smtp' | 'rust_core' | 'licensing' | 'pwa_install'>('branches');
   const [pwaInstalledState, setPwaInstalledState] = useState<boolean>(isPwaInstalled());
   const [testDrawerSuccess, setTestDrawerSuccess] = useState<boolean>(false);
+
+  // SMTP Test state
+  const [testEmailAddress, setTestEmailAddress] = useState<string>('umbralcero7@gmail.com');
+  const [isSendingTestEmail, setIsSendingTestEmail] = useState<boolean>(false);
+  const [smtpStatus, setSmtpStatus] = useState<any>(null);
+  const [testEmailResponse, setTestEmailResponse] = useState<SendInvoiceEmailResponse | null>(null);
+
+  useEffect(() => {
+    fetch('/api/dian/smtp-status')
+      .then(res => res.json())
+      .then(setSmtpStatus)
+      .catch(err => console.warn('Could not fetch SMTP status:', err));
+  }, []);
+
+  const handleSendTestEmail = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!testEmailAddress.trim()) return;
+    setIsSendingTestEmail(true);
+    setTestEmailResponse(null);
+    sounds.playBeep();
+
+    // Use latest completed order or create a sample order
+    const sampleOrder = completedOrders[0] || {
+      id: `ord-test-${Date.now()}`,
+      orderNumber: 'FE-0001',
+      tableName: 'Mesa 1 (Prueba DIAN)',
+      customer: {
+        documentType: 'CC',
+        documentNumber: '1098765432',
+        fullName: 'Prueba Facturación Electrónica',
+        email: testEmailAddress.trim(),
+        phone: '3001234567'
+      },
+      items: [
+        { id: '1', menuItemId: 'm1', name: 'Bandeja Paisa Tradicional', unitPrice: 38000, quantity: 2, status: 'served' },
+        { id: '2', menuItemId: 'm2', name: 'Jugo Natural de Maracuyá', unitPrice: 8500, quantity: 2, status: 'served' }
+      ],
+      subtotal: 93000,
+      taxImpoconsumo: 7440,
+      taxIva: 0,
+      tipAmount: 9300,
+      total: 109740,
+      status: 'completed',
+      paymentMethod: 'efectivo',
+      amountPaid: 110000,
+      changeDue: 260,
+      requiresElectronicInvoice: true,
+      dianDocumentType: '01',
+      dianInvoiceNumber: 'SETT-99000001',
+      dianCufe: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855e3b0c44298fc1c149afbf4c8996fb924',
+      createdAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
+      dianStatus: 'approved_by_dian'
+    };
+
+    const res = await sendDianInvoiceEmailApi(sampleOrder as any, activeBranch, testEmailAddress.trim());
+    setIsSendingTestEmail(false);
+    setTestEmailResponse(res);
+    if (res.success) {
+      sounds.playSuccess();
+    }
+  };
 
   const handlePwaInstall = async () => {
     sounds.playBeep();
@@ -91,6 +161,17 @@ export const SuperAdminModule: React.FC = () => {
         }`}
       >
         Sucursales & Hardware
+      </button>
+      <button
+        onClick={() => setActiveTab('dian_smtp')}
+        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
+          activeTab === 'dian_smtp'
+            ? 'bg-[#D9784D] text-white shadow-xs'
+            : 'text-[#0E4D82] hover:bg-[#5D8AA8]/15'
+        }`}
+      >
+        <Mail className="w-3.5 h-3.5 text-amber-500" />
+        <span>Despacho Correo DIAN</span>
       </button>
       <button
         onClick={() => setActiveTab('rust_core')}
@@ -241,6 +322,169 @@ export const SuperAdminModule: React.FC = () => {
                   </div>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB: DESPACHO CORREO ELECTRÓNICO DIAN & SMTP */}
+        {activeTab === 'dian_smtp' && (
+          <div className="space-y-6">
+            {/* Status cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-white p-5 rounded-2xl border border-[#5D8AA8]/30 shadow-xs space-y-2">
+                <div className="flex items-center gap-2 text-[#0E4D82] font-bold text-xs">
+                  <Mail className="w-4 h-4 text-[#D9784D]" />
+                  <span>Estado Servidor SMTP</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`w-3 h-3 rounded-full ${smtpStatus?.configured ? 'bg-emerald-500' : 'bg-amber-500'} animate-pulse`} />
+                  <span className="text-base font-bold text-[#0E4D82]">
+                    {smtpStatus?.configured ? 'SMTP de Producción Conectado' : 'Modo Sandbox / Ethereal DIAN'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 font-mono">
+                  Host: {smtpStatus?.host || 'Ethereal Mailer DIAN Sandbox'} : {smtpStatus?.port || '587'}
+                </p>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-[#5D8AA8]/30 shadow-xs space-y-2">
+                <div className="flex items-center gap-2 text-[#0E4D82] font-bold text-xs">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  <span>Remitente Oficial DIAN</span>
+                </div>
+                <p className="text-sm font-bold text-[#0E4D82] font-mono break-all">
+                  {smtpStatus?.sender || 'facturacion@aurora-os.co'}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  AttachedDocument UBL 2.1 con XML contenedor adjunto
+                </p>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-[#5D8AA8]/30 shadow-xs space-y-2">
+                <div className="flex items-center gap-2 text-[#0E4D82] font-bold text-xs">
+                  <FileCheck className="w-4 h-4 text-[#5D8AA8]" />
+                  <span>Formato del Mensaje Fiscal</span>
+                </div>
+                <p className="text-sm font-bold text-emerald-700">
+                  HTML + XML UBL 2.1 (.xml)
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Conforme con Anexo Técnico 1.9 DIAN Colombia
+                </p>
+              </div>
+            </div>
+
+            {/* Test Dispatch Form */}
+            <div className="bg-white p-6 rounded-2xl border border-[#5D8AA8]/35 shadow-xs space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-[#5D8AA8]/20">
+                <div>
+                  <h3 className="font-bold text-base text-[#0E4D82] flex items-center gap-2">
+                    <Send className="w-5 h-5 text-[#D9784D]" />
+                    <span>Prueba Inmediata de Envío de Factura Electrónica al Correo</span>
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Dispara una factura electrónica UBL 2.1 con su CUFE, desglose de impuestos e XML firmado a la dirección indicada.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleSendTestEmail} className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-[#0E4D82] block mb-1.5">
+                    Dirección de Correo Electrónico de Pruebas:
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="email"
+                      required
+                      value={testEmailAddress}
+                      onChange={(e) => setTestEmailAddress(e.target.value)}
+                      placeholder="umbralcero7@gmail.com"
+                      className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 text-sm focus:outline-none focus:border-[#0E4D82] focus:ring-1 focus:ring-[#0E4D82]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isSendingTestEmail || !testEmailAddress.trim()}
+                      className="px-6 py-2.5 rounded-xl bg-[#D9784D] hover:bg-[#c6683e] disabled:opacity-50 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 shrink-0"
+                    >
+                      {isSendingTestEmail ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Despachando Factura...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="w-4 h-4" />
+                          <span>Enviar Factura de Prueba Ahora</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              {/* Response feedback */}
+              {testEmailResponse && (
+                <div className={`p-4 rounded-xl border ${testEmailResponse.success ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900'} space-y-2`}>
+                  <div className="flex items-center gap-2 font-bold text-sm">
+                    {testEmailResponse.success ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                    ) : (
+                      <AlertCircle className="w-5 h-5 text-rose-600" />
+                    )}
+                    <span>
+                      {testEmailResponse.success
+                        ? `¡Factura Fiscal Despachada Exitosamente a ${testEmailResponse.recipient}!`
+                        : 'Error en el despacho del correo fiscal'}
+                    </span>
+                  </div>
+
+                  {testEmailResponse.success && (
+                    <div className="text-xs space-y-1 text-slate-700 font-mono">
+                      <p><strong>Factura Nº:</strong> {testEmailResponse.invoiceNumber}</p>
+                      <p><strong>Servicio:</strong> {testEmailResponse.deliveryStatus}</p>
+                      <p><strong>Latencia:</strong> {testEmailResponse.latencyMs} ms</p>
+                      {testEmailResponse.previewUrl && (
+                        <div className="pt-2">
+                          <a
+                            href={testEmailResponse.previewUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-sans font-bold text-xs transition-colors shadow"
+                          >
+                            <span>Abrir visualizador de bandeja de prueba (Ethereal Preview)</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {!testEmailResponse.success && (
+                    <p className="text-xs text-rose-700 font-mono">{testEmailResponse.error}</p>
+                  )}
+                </div>
+              )}
+
+              {/* Variables setup guide */}
+              <div className="bg-[#EBE6D8]/30 p-4 rounded-xl border border-[#5D8AA8]/30 text-xs text-slate-700 space-y-2">
+                <p className="font-bold text-[#0E4D82]">
+                  ℹ️ Para conectar tu propio servidor SMTP de producción (Gmail, SendGrid, Amazon SES o hosting cPanel):
+                </p>
+                <p className="text-slate-600 leading-relaxed">
+                  Configura las variables de entorno en el archivo <code className="bg-white px-1.5 py-0.5 rounded border border-slate-300 font-mono text-[#0E4D82]">.env</code>:
+                </p>
+                <pre className="bg-slate-900 text-amber-300 p-3 rounded-lg font-mono text-[11px] overflow-x-auto leading-relaxed">
+{`SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=tu-correo@gmail.com
+SMTP_PASS=tu-contraseña-de-aplicacion
+SMTP_FROM="AURORA Facturación DIAN" <tu-correo@gmail.com>`}
+                </pre>
+                <p className="text-[11px] text-slate-500">
+                  Mientras no se definan credenciales SMTP privadas, AURORA OS opera en modo <strong>Sandbox Ethereal</strong> para previsualizar y validar el 100% de los envíos sin bloquear la operativa diaria.
+                </p>
+              </div>
             </div>
           </div>
         )}
