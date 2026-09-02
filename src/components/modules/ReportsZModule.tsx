@@ -37,6 +37,8 @@ import {
   Bike
 } from 'lucide-react';
 import { DianXmlModal } from '../common/DianXmlModal';
+import { ThermalSalesReportModal } from '../common/ThermalSalesReportModal';
+import { generateEscPosSalesReport } from '../../utils/escpos';
 import confetti from 'canvas-confetti';
 import { sounds } from '../../utils/audio';
 import { exportToCsvWithBom, exportToExcelXmlCop, ExcelColumn } from '../../utils/excelExport';
@@ -63,6 +65,22 @@ export const ReportsZModule: React.FC = () => {
 
   // XML Modal state
   const [selectedXmlOrder, setSelectedXmlOrder] = useState<PosOrder | null>(null);
+
+  // Thermal Sales Report Modal State
+  const [thermalModalConfig, setThermalModalConfig] = useState<{
+    isOpen: boolean;
+    orders: PosOrder[];
+    reportType: 'sales_detail' | 'report_x' | 'close_z';
+    title?: string;
+    cashierName?: string;
+    initialFloat?: number;
+    physicalCash?: number;
+    notes?: string;
+  }>({
+    isOpen: false,
+    orders: [],
+    reportType: 'sales_detail'
+  });
 
   // Report X (Arqueo Parcial) State
   const [reportXInitialFloat, setReportXInitialFloat] = useState<number>(200000);
@@ -286,6 +304,24 @@ export const ReportsZModule: React.FC = () => {
         {/* Global Quick Action Buttons */}
         <div className="flex items-center gap-2 flex-wrap">
           <button
+            id="btn-print-thermal-sales-report"
+            onClick={() => {
+              sounds.playBeep(650, 0.03);
+              setThermalModalConfig({
+                isOpen: true,
+                orders: filteredOrders,
+                reportType: 'sales_detail',
+                title: 'DETALLADO DE VENTAS POS',
+                cashierName: 'Valentina Ríos (Cajera Principal)'
+              });
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#0E4D82] bg-[#0E4D82] hover:bg-[#09355b] text-white text-xs font-bold shadow-sm transition-transform active:scale-95"
+            title="Imprimir tirilla térmica optimizada para 58mm y 80mm con columnas limpias y separadores punteados"
+          >
+            <Printer className="w-4 h-4 text-[#D9784D]" />
+            <span>Tirilla Térmica (58/80mm)</span>
+          </button>
+          <button
             id="btn-export-sales-csv"
             onClick={handleExportCsv}
             className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-bold shadow-xs transition-colors"
@@ -297,18 +333,11 @@ export const ReportsZModule: React.FC = () => {
           <button
             id="btn-export-sales-excel"
             onClick={handleExportExcel}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#0E4D82] bg-[#0E4D82] hover:bg-[#09355b] text-white text-xs font-bold shadow-xs transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold shadow-xs transition-colors"
             title="Exportar archivo Excel (.xlsx) con celdas formateadas en Pesos Colombianos COP ($)"
           >
-            <FileSpreadsheet className="w-4 h-4 text-[#D9784D]" />
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
             <span>Excel (.xlsx COP)</span>
-          </button>
-          <button
-            onClick={() => window.print()}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#5D8AA8] bg-white hover:bg-[#5D8AA8]/10 text-[#0E4D82] text-xs font-bold shadow-xs transition-colors"
-          >
-            <Printer className="w-4 h-4 text-[#0E4D82]" />
-            <span>Imprimir Informe</span>
           </button>
         </div>
       </div>
@@ -760,11 +789,24 @@ export const ReportsZModule: React.FC = () => {
 
             <div className="flex items-center gap-2">
               <button
-                onClick={() => window.print()}
-                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0E4D82] hover:bg-[#0E4D82]/90 text-white text-xs font-bold shadow-md transition-colors"
+                id="btn-print-report-x"
+                onClick={() => {
+                  sounds.playBeep(650, 0.03);
+                  setThermalModalConfig({
+                    isOpen: true,
+                    orders: completedOrders,
+                    reportType: 'report_x',
+                    title: 'REPORTE X - ARQUEO EN VIVO',
+                    cashierName: reportXCashier,
+                    initialFloat: reportXInitialFloat,
+                    physicalCash: reportXPhysicalCash,
+                    notes: `Arqueo en vivo: Diferencia ${reportXCashDifference >= 0 ? '+' : ''}$${reportXCashDifference.toLocaleString('es-CO')} COP`
+                  });
+                }}
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0E4D82] hover:bg-[#0E4D82]/90 text-white text-xs font-bold shadow-md transition-transform active:scale-95"
               >
-                <Printer className="w-4 h-4" />
-                <span>Imprimir Tirilla Reporte X</span>
+                <Printer className="w-4 h-4 text-[#D9784D]" />
+                <span>Imprimir Tirilla Reporte X (58/80mm)</span>
               </button>
             </div>
           </div>
@@ -1092,10 +1134,33 @@ export const ReportsZModule: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="text-[11px] text-slate-500 pt-2 border-t border-slate-200 flex flex-wrap justify-between gap-2">
-                        <span>Cajero: <strong>{z.cashierName}</strong></span>
-                        <span>Rango Facturas: <strong className="font-mono">{z.initialInvoiceNumber} - {z.finalInvoiceNumber}</strong></span>
-                        <span>Total Facturas: <strong>{z.totalInvoicesIssued}</strong></span>
+                      <div className="text-[11px] text-slate-500 pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-3 flex-wrap">
+                          <span>Cajero: <strong>{z.cashierName}</strong></span>
+                          <span>Rango Facturas: <strong className="font-mono">{z.initialInvoiceNumber} - {z.finalInvoiceNumber}</strong></span>
+                          <span>Total Facturas: <strong>{z.totalInvoicesIssued}</strong></span>
+                        </div>
+
+                        <button
+                          onClick={() => {
+                            sounds.playBeep(650, 0.03);
+                            setThermalModalConfig({
+                              isOpen: true,
+                              orders: completedOrders,
+                              reportType: 'close_z',
+                              title: `CIERRE Z FISCAL - ${z.consecutiveNumber}`,
+                              cashierName: z.cashierName,
+                              initialFloat: z.initialFloat,
+                              physicalCash: z.actualCashInDrawer,
+                              notes: `${z.notes || 'Cierre fiscal validado'} (Consecutivo: ${z.consecutiveNumber})`
+                            });
+                          }}
+                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0E4D82] hover:bg-[#09355b] text-white text-[11px] font-bold shadow-xs transition-transform active:scale-95"
+                          title="Imprimir tirilla térmica de este cierre Z"
+                        >
+                          <Printer className="w-3.5 h-3.5 text-[#D9784D]" />
+                          <span>Tirilla Térmica Z</span>
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -1111,6 +1176,20 @@ export const ReportsZModule: React.FC = () => {
         <DianXmlModal
           order={selectedXmlOrder}
           onClose={() => setSelectedXmlOrder(null)}
+        />
+      )}
+
+      {/* Thermal Sales Report Modal (58mm / 80mm ESC/POS) */}
+      {thermalModalConfig.isOpen && (
+        <ThermalSalesReportModal
+          orders={thermalModalConfig.orders}
+          reportType={thermalModalConfig.reportType}
+          title={thermalModalConfig.title}
+          cashierName={thermalModalConfig.cashierName}
+          initialFloat={thermalModalConfig.initialFloat}
+          physicalCash={thermalModalConfig.physicalCash}
+          notes={thermalModalConfig.notes}
+          onClose={() => setThermalModalConfig(prev => ({ ...prev, isOpen: false }))}
         />
       )}
     </div>

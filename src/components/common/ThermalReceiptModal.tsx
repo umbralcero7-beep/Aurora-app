@@ -100,9 +100,9 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
         {/* Modal Body: Thermal Paper Receipt */}
         <div className="flex-1 overflow-y-auto p-5 bg-slate-100 flex justify-center custom-scrollbar">
           <div
-            id="thermal-receipt-printable"
-            className={`bg-white text-black shadow-md border border-slate-300 p-5 rounded font-mono select-text transition-all paper-${paperWidth} ${
-              paperWidth === '58mm' ? 'w-[290px] text-[10px] leading-tight' : 'w-[380px] text-[11px] leading-relaxed'
+            id="thermal-ticket"
+            className={`printable-ticket bg-white text-black shadow-md border border-slate-300 p-4 rounded font-mono select-text transition-all paper-${paperWidth} ${
+              paperWidth === '58mm' ? 'w-[280px] text-[9.5px] leading-tight' : 'w-[320px] text-[11px] leading-tight'
             }`}
             style={{
               fontFamily: '"JetBrains Mono", "Courier New", Courier, monospace',
@@ -110,7 +110,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             }}
           >
             {/* Receipt Header */}
-            <div className="text-center border-b border-dashed border-black pb-2 mb-2 no-break">
+            <div className="text-center border-b border-dashed border-black pb-2 mb-2 no-break w-full">
               <div className="w-7 h-7 mx-auto mb-1 rounded-full bg-black text-white flex items-center justify-center font-bold text-xs">
                 A
               </div>
@@ -121,7 +121,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             </div>
 
             {/* DIAN Header */}
-            <div className="border border-black p-1.5 rounded mb-2 text-[9.5px] leading-tight text-center no-break bg-white text-black">
+            <div className="border border-black p-1.5 rounded mb-2 text-[9.5px] leading-tight text-center no-break bg-white text-black w-full">
               <p className="font-extrabold">
                 {order.requiresElectronicInvoice ? 'FACTURA ELECTRÓNICA DE VENTA' : 'DOCUMENTO EQUIVALENTE POS'}
               </p>
@@ -132,85 +132,85 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             </div>
 
             {/* Order Meta */}
-            <div className="border-b border-dashed border-black pb-1.5 mb-1.5 text-[9.5px] space-y-0.5 no-break">
-              <div className="flex justify-between">
-                <span>FECHA: {new Date(order.createdAt).toLocaleDateString('es-CO')}</span>
-                <span>HORA: {new Date(order.createdAt).toLocaleTimeString('es-CO')}</span>
+            <div className="border-b border-dashed border-black pb-1.5 mb-1.5 text-[9.5px] space-y-0.5 no-break w-full">
+              <div className="flex justify-between w-full">
+                <span className="text-left flex-1">FECHA: {new Date(order.createdAt).toLocaleDateString('es-CO')}</span>
+                <span className="text-right">HORA: {new Date(order.createdAt).toLocaleTimeString('es-CO')}</span>
               </div>
-              <div className="flex justify-between">
-                <span>MESA: {order.tableName || 'Mostrador'}</span>
-                <span>MESERO: {order.waiterName || 'Caja'}</span>
+              <div className="flex justify-between w-full">
+                <span className="text-left flex-1">MESA: {order.tableName || 'Mostrador'}</span>
+                <span className="text-right">MESERO: {order.waiterName || 'Caja'}</span>
               </div>
               {order.customer?.documentNumber && (
-                <div className="pt-0.5 text-black">
-                  <p className="font-bold">CLIENTE: {order.customer.fullName}</p>
-                  <p>DOC: {order.customer.documentType} {order.customer.documentNumber}</p>
-                  {order.customer.email && <p className="truncate">EMAIL: {order.customer.email}</p>}
+                <div className="pt-0.5 text-black w-full border-t border-dashed border-black/40 mt-1">
+                  <p className="font-bold text-left">CLIENTE: {order.customer.fullName}</p>
+                  <p className="text-left">DOC: {order.customer.documentType} {order.customer.documentNumber}</p>
+                  {order.customer.email && <p className="truncate text-left">EMAIL: {order.customer.email}</p>}
                 </div>
               )}
             </div>
 
             {/* Item Table */}
-            <div className="border-b-2 border-black pb-1.5 mb-1.5 no-break">
-              <div className="flex justify-between font-extrabold text-[9.5px] border-b border-black pb-0.5 mb-1">
-                <span>CANT DESCRIPCIÓN</span>
-                <span>TOTAL</span>
+            <div className="border-b-2 border-black pb-1.5 mb-1.5 no-break w-full">
+              <div className="flex justify-between items-center font-extrabold text-[10px] border-b border-black pb-0.5 mb-1 w-full">
+                <span className="text-left flex-1">CANT DESCRIPCIÓN</span>
+                <span className="text-right w-16 shrink-0">TOTAL</span>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1 w-full">
                 {order.items?.map((item, i) => (
-                  <div key={i} className="flex justify-between text-[10px] leading-tight">
-                    <div className="pr-1 flex-1">
+                  <div key={i} className="flex justify-between items-start text-[11px] leading-tight font-mono w-full">
+                    <div className="text-left pr-1 flex-1 min-w-0">
                       <span className="font-bold">{item.quantity}x</span> {item.name}
-                      {item.notes && <div className="text-[8.5px] pl-3 italic text-black">* {item.notes}</div>}
+                      {item.notes && <div className="text-[8.5px] pl-2 italic text-black break-words">* {item.notes}</div>}
                     </div>
-                    <span className="font-bold shrink-0">${((item.unitPrice || 0) * (item.quantity || 1)).toLocaleString()}</span>
+                    <span className="font-bold text-right w-16 shrink-0 font-mono">${((item.unitPrice || 0) * (item.quantity || 1)).toLocaleString('es-CO')}</span>
                   </div>
                 ))}
               </div>
             </div>
 
             {/* Totals */}
-            <div className="space-y-0.5 border-b-2 border-black pb-1.5 mb-2 text-[10px] no-break">
-              <div className="flex justify-between">
-                <span>SUBTOTAL:</span>
-                <span>${(order.subtotal ?? 0).toLocaleString()}</span>
+            <div className="space-y-0.5 border-b-2 border-black pb-1.5 mb-2 text-[10px] no-break w-full">
+              <div className="flex justify-between items-center w-full">
+                <span className="text-left flex-1">SUBTOTAL:</span>
+                <span className="text-right w-20 shrink-0 font-mono">${(order.subtotal ?? 0).toLocaleString('es-CO')}</span>
               </div>
               {(order.taxImpoconsumo ?? 0) > 0 && (
-                <div className="flex justify-between">
-                  <span>IMPOCONSUMO (8%):</span>
-                  <span>${(order.taxImpoconsumo ?? 0).toLocaleString()}</span>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-left flex-1">IMPOCONSUMO (8%):</span>
+                  <span className="text-right w-20 shrink-0 font-mono">${(order.taxImpoconsumo ?? 0).toLocaleString('es-CO')}</span>
                 </div>
               )}
               {(order.taxIva ?? 0) > 0 && (
-                <div className="flex justify-between">
-                  <span>IVA (19%):</span>
-                  <span>${(order.taxIva ?? 0).toLocaleString()}</span>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-left flex-1">IVA (19%):</span>
+                  <span className="text-right w-20 shrink-0 font-mono">${(order.taxIva ?? 0).toLocaleString('es-CO')}</span>
                 </div>
               )}
               {(order.tipAmount ?? 0) > 0 && (
-                <div className="flex justify-between">
-                  <span>PROPINA VOLUNTARIA (10%):</span>
-                  <span>${(order.tipAmount ?? 0).toLocaleString()}</span>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-left flex-1">PROPINA VOLUNTARIA (10%):</span>
+                  <span className="text-right w-20 shrink-0 font-mono">${(order.tipAmount ?? 0).toLocaleString('es-CO')}</span>
                 </div>
               )}
-              <div className="flex justify-between text-xs font-extrabold pt-1 border-t border-black">
-                <span>TOTAL PAGADO:</span>
-                <span>${(order.total ?? 0).toLocaleString()} COP</span>
+              <div className="flex justify-between items-center text-xs font-extrabold pt-1 border-t border-black w-full">
+                <span className="text-left flex-1">TOTAL PAGADO:</span>
+                <span className="text-right w-24 shrink-0 font-mono">${(order.total ?? 0).toLocaleString('es-CO')} COP</span>
               </div>
-              <div className="flex justify-between text-[9.5px] pt-0.5 font-bold">
-                <span>MEDIO: {order.paymentMethod?.toUpperCase() || 'EFECTIVO'}</span>
-                <span>RECIBIDO: ${((order.amountPaid || order.total) ?? 0).toLocaleString()}</span>
+              <div className="flex justify-between items-center text-[9.5px] pt-0.5 font-bold w-full">
+                <span className="text-left flex-1">MEDIO: {order.paymentMethod?.toUpperCase() || 'EFECTIVO'}</span>
+                <span className="text-right w-20 shrink-0 font-mono">${((order.amountPaid || order.total) ?? 0).toLocaleString('es-CO')}</span>
               </div>
               {order.changeDue != null && order.changeDue > 0 && (
-                <div className="flex justify-between text-[10px] font-extrabold">
-                  <span>CAMBIO / VUELTO:</span>
-                  <span>${(order.changeDue ?? 0).toLocaleString()} COP</span>
+                <div className="flex justify-between items-center text-[10px] font-extrabold w-full">
+                  <span className="text-left flex-1">CAMBIO / VUELTO:</span>
+                  <span className="text-right w-24 shrink-0 font-mono">${(order.changeDue ?? 0).toLocaleString('es-CO')} COP</span>
                 </div>
               )}
             </div>
 
             {/* DIAN QR & CUFE */}
-            <div className="text-center pt-1 no-break">
+            <div className="text-center pt-1 no-break w-full">
               {output.qrDataUrl && (
                 <img
                   src={output.qrDataUrl}
@@ -224,7 +224,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               <p className="text-[7.5px] break-all leading-tight px-1 font-mono text-black font-semibold">
                 {order.dianCufe || '39f82ab7c104e7...[SHA-384]'}
               </p>
-              <div className="mt-2 text-[8.5px] leading-tight text-black">
+              <div className="mt-2 text-[8.5px] leading-tight text-black border-t border-dashed border-black pt-1.5 w-full">
                 <p>Software: AURORA OS SAS (NIT 901.442.883-1)</p>
                 <p className="font-extrabold mt-0.5">¡GRACIAS POR SU VISITA!</p>
               </div>

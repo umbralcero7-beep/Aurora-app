@@ -24,11 +24,45 @@ import {
   Loader2,
   ExternalLink,
   AlertCircle,
-  FileCheck
+  FileCheck,
+  Users,
+  UserCheck,
+  UserPlus,
+  KeyRound,
+  Trash2,
+  Edit2,
+  Lock,
+  Unlock,
+  Store,
+  FileSpreadsheet,
+  Receipt,
+  Boxes,
+  TrendingUp,
+  TabletSmartphone,
+  ChefHat,
+  Bike,
+  Navigation,
+  Clock3
 } from 'lucide-react';
 import { promptPwaInstall, isPwaInstalled } from '../../utils/pwa';
 import { sounds } from '../../utils/audio';
 import { sendDianInvoiceEmailApi, SendInvoiceEmailResponse } from '../../utils/dianUbl';
+import { ModuleType, User, UserRole } from '../../types';
+
+const SYSTEM_MODULES_LIST: { id: ModuleType; name: string; desc: string; icon: any }[] = [
+  { id: 'pos', name: 'POS & Facturación', desc: 'Venta de salón, barra y mostrador', icon: Store },
+  { id: 'reports_z', name: 'Arqueos & Cierre Z', desc: 'Cuadre diario y reporte fiscal', icon: FileSpreadsheet },
+  { id: 'expenses', name: 'Gastos & Compras', desc: 'Egresos de caja menor y facturas de insumos', icon: Receipt },
+  { id: 'inventory', name: 'Inventario & Escandallo', desc: 'Stock, recetas técnicas y proveedores', icon: Boxes },
+  { id: 'finance', name: 'Finanzas & DIAN', desc: 'Facturación electrónica, CUFE y balance', icon: TrendingUp },
+  { id: 'waiter_orders', name: 'Comandas Móviles', desc: 'Toma de pedidos en mesa y comensales', icon: TabletSmartphone },
+  { id: 'kds', name: 'Cocina & KDS', desc: 'Pantalla táctil de preparación en tiempo real', icon: ChefHat },
+  { id: 'deliveries', name: 'Domicilios & Bifurcación', desc: 'Pedidos telefónicos y plataformas', icon: Bike },
+  { id: 'drivers', name: 'Flota de Repartidores', desc: 'Despacho, rutas y liquidación', icon: Navigation },
+  { id: 'waiter_shifts', name: 'Turnos & Bitácora', desc: 'Asistencia y entrega de propinas', icon: Clock3 },
+  { id: 'ai_copilot', name: 'Copilot IA Operativo', desc: 'Asistente de inteligencia operativa', icon: Sparkles },
+  { id: 'superadmin', name: 'SuperAdmin SaaS', desc: 'Hardware térmico y configuración global', icon: ShieldCheck }
+];
 
 export const SuperAdminModule: React.FC = () => {
   const {
@@ -37,12 +71,29 @@ export const SuperAdminModule: React.FC = () => {
     setActiveBranch,
     updateBranchPrinterWidth,
     liveEvents,
-    completedOrders
+    completedOrders,
+    users,
+    currentUser,
+    saveUser,
+    updateUserPermissions,
+    deleteUser
   } = useAurora();
 
-  const [activeTab, setActiveTab] = useState<'branches' | 'dian_smtp' | 'rust_core' | 'licensing' | 'pwa_install'>('branches');
+  const [activeTab, setActiveTab] = useState<'branches' | 'users_rbac' | 'dian_smtp' | 'rust_core' | 'licensing' | 'pwa_install'>('users_rbac');
   const [pwaInstalledState, setPwaInstalledState] = useState<boolean>(isPwaInstalled());
   const [testDrawerSuccess, setTestDrawerSuccess] = useState<boolean>(false);
+
+  // User Management State
+  const [selectedUserId, setSelectedUserId] = useState<string>(users[0]?.id || '');
+  const [isAddingUser, setIsAddingUser] = useState<boolean>(false);
+  const [newUserName, setNewUserName] = useState<string>('');
+  const [newUserUsername, setNewUserUsername] = useState<string>('');
+  const [newUserRole, setNewUserRole] = useState<UserRole>('mesero');
+  const [newUserPin, setNewUserPin] = useState<string>('1234');
+  const [newUserPermissions, setNewUserPermissions] = useState<ModuleType[]>(['waiter_orders', 'waiter_shifts', 'pos']);
+
+  // Selected User reference
+  const selectedUser = users.find(u => u.id === selectedUserId) || users[0];
 
   // SMTP Test state
   const [testEmailAddress, setTestEmailAddress] = useState<string>('umbralcero7@gmail.com');
@@ -153,6 +204,17 @@ export const SuperAdminModule: React.FC = () => {
   const filterTabs = (
     <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-[#5D8AA8]/30 w-fit overflow-x-auto max-w-full">
       <button
+        onClick={() => setActiveTab('users_rbac')}
+        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
+          activeTab === 'users_rbac'
+            ? 'bg-[#0E4D82] text-white shadow-xs'
+            : 'text-[#0E4D82] hover:bg-[#5D8AA8]/15'
+        }`}
+      >
+        <UserCheck className="w-3.5 h-3.5 text-[#D9784D]" />
+        <span>Personal & Roles (RBAC)</span>
+      </button>
+      <button
         onClick={() => setActiveTab('branches')}
         className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
           activeTab === 'branches'
@@ -220,6 +282,430 @@ export const SuperAdminModule: React.FC = () => {
       filters={filterTabs}
     >
       <div className="space-y-6 select-none">
+        {/* TAB: PERSONAL & ROLES (RBAC CONTROL PANEL) */}
+        {activeTab === 'users_rbac' && (
+          <div className="space-y-6">
+            {/* Top Overview Card */}
+            <div className="bg-white p-5 rounded-2xl border border-[#5D8AA8]/30 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="p-3 rounded-xl bg-[#0E4D82] text-white">
+                  <UserCheck className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="font-['Outfit'] font-bold text-lg text-[#0E4D82]">
+                    Control de Acceso Basado en Roles (RBAC)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Define qué módulos pueden ver y operar los meseros, cajeros, cocineros y repartidores en la barra de navegación y vistas principales.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setIsAddingUser(true)}
+                  className="px-4 py-2.5 bg-[#D9784D] hover:bg-[#D9784D]/90 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-2 transition-transform active:scale-95"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>Crear Nuevo Empleado</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Modal / Inline Creator for New Employee */}
+            {isAddingUser && (
+              <div className="bg-[#0E4D82] text-white p-6 rounded-2xl border border-[#5D8AA8] shadow-xl space-y-4 animate-in fade-in slide-in-from-top-4">
+                <div className="flex items-center justify-between pb-3 border-b border-white/20">
+                  <div className="flex items-center gap-2">
+                    <UserPlus className="w-5 h-5 text-[#D9784D]" />
+                    <h4 className="font-bold text-base text-white">
+                      Registrar Nuevo Empleado & Asignar Módulos
+                    </h4>
+                  </div>
+                  <button
+                    onClick={() => setIsAddingUser(false)}
+                    className="p-1 rounded-lg hover:bg-white/10 text-white/70 hover:text-white"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#EBE6D8]/80 mb-1">
+                      Nombre Completo
+                    </label>
+                    <input
+                      type="text"
+                      value={newUserName}
+                      onChange={(e) => setNewUserName(e.target.value)}
+                      placeholder="Ej. Laura Martínez"
+                      className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-xl text-white placeholder:text-white/40 text-xs font-semibold focus:outline-hidden focus:border-[#D9784D]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#EBE6D8]/80 mb-1">
+                      Usuario / Alias
+                    </label>
+                    <input
+                      type="text"
+                      value={newUserUsername}
+                      onChange={(e) => setNewUserUsername(e.target.value)}
+                      placeholder="Ej. laura.m"
+                      className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-xl text-white placeholder:text-white/40 text-xs font-semibold focus:outline-hidden focus:border-[#D9784D]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#EBE6D8]/80 mb-1">
+                      Rol Operativo
+                    </label>
+                    <select
+                      value={newUserRole}
+                      onChange={(e) => {
+                        const role = e.target.value as UserRole;
+                        setNewUserRole(role);
+                        if (role === 'mesero') setNewUserPermissions(['waiter_orders', 'waiter_shifts', 'pos']);
+                        else if (role === 'cajero') setNewUserPermissions(['pos', 'reports_z', 'expenses', 'finance', 'waiter_orders', 'ai_copilot']);
+                        else if (role === 'cocinero') setNewUserPermissions(['kds', 'inventory']);
+                        else if (role === 'repartidor') setNewUserPermissions(['deliveries', 'drivers']);
+                        else if (role === 'admin') setNewUserPermissions(SYSTEM_MODULES_LIST.map(m => m.id).filter(id => id !== 'superadmin'));
+                        else if (role === 'superadmin') setNewUserPermissions(SYSTEM_MODULES_LIST.map(m => m.id));
+                      }}
+                      className="w-full px-3 py-2 bg-[#0E4D82] border border-white/20 rounded-xl text-white text-xs font-semibold focus:outline-hidden focus:border-[#D9784D]"
+                    >
+                      <option value="mesero">Mesero / Comandero</option>
+                      <option value="cajero">Cajero / Facturador</option>
+                      <option value="cocinero">Cocinero / Jefe Cocina</option>
+                      <option value="repartidor">Repartidor / Motorizado</option>
+                      <option value="admin">Administrador de Sede</option>
+                      <option value="superadmin">SuperAdmin Propietario</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#EBE6D8]/80 mb-1">
+                      PIN Numérico (4 Dígitos)
+                    </label>
+                    <input
+                      type="password"
+                      maxLength={4}
+                      value={newUserPin}
+                      onChange={(e) => setNewUserPin(e.target.value.replace(/\D/g, ''))}
+                      placeholder="1234"
+                      className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-xl text-white placeholder:text-white/40 text-xs font-mono font-bold tracking-widest text-center focus:outline-hidden focus:border-[#D9784D]"
+                    />
+                  </div>
+                </div>
+
+                {/* Module selection for new user */}
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#EBE6D8]/80 mb-2">
+                    Módulos Asignados para este Empleado ({newUserPermissions.length} de {SYSTEM_MODULES_LIST.length})
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
+                    {SYSTEM_MODULES_LIST.map((mod) => {
+                      const isSelected = newUserPermissions.includes(mod.id);
+                      return (
+                        <button
+                          key={mod.id}
+                          type="button"
+                          onClick={() => {
+                            setNewUserPermissions(prev =>
+                              prev.includes(mod.id)
+                                ? prev.filter(id => id !== mod.id)
+                                : [...prev, mod.id]
+                            );
+                          }}
+                          className={`p-2.5 rounded-xl border text-left flex flex-col justify-between transition-all ${
+                            isSelected
+                              ? 'bg-[#D9784D] border-white text-white shadow-md'
+                              : 'bg-white/5 border-white/15 text-white/70 hover:bg-white/10'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <mod.icon className="w-4 h-4" />
+                            <span className="text-[10px] font-bold">{isSelected ? '✓' : '+'}</span>
+                          </div>
+                          <span className="text-[11px] font-bold truncate leading-tight">{mod.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingUser(false)}
+                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newUserName.trim() || !newUserUsername.trim() || !newUserPin.trim()) {
+                        sounds.playError();
+                        return;
+                      }
+                      saveUser({
+                        name: newUserName.trim(),
+                        username: newUserUsername.trim().toLowerCase(),
+                        role: newUserRole,
+                        pin: newUserPin,
+                        permissions: newUserPermissions
+                      });
+                      setIsAddingUser(false);
+                      setNewUserName('');
+                      setNewUserUsername('');
+                    }}
+                    className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-md"
+                  >
+                    Guardar y Activar Empleado
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Split View: Left List of Employees | Right RBAC Permissions Matrix */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left Column: Staff Directory (4 cols) */}
+              <div className="lg:col-span-5 bg-white rounded-2xl border border-[#5D8AA8]/30 shadow-xs overflow-hidden flex flex-col">
+                <div className="p-4 bg-[#0E4D82] text-white flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Users className="w-5 h-5 text-[#D9784D]" />
+                    <h4 className="font-bold text-sm text-white">
+                      Plantilla de Personal ({users.length})
+                    </h4>
+                  </div>
+                  <span className="text-[10px] font-mono bg-white/15 px-2 py-0.5 rounded text-white">
+                    Multi-Rol
+                  </span>
+                </div>
+
+                <div className="divide-y divide-slate-100 max-h-[580px] overflow-y-auto custom-scrollbar">
+                  {users.map((u) => {
+                    const isSelected = selectedUser?.id === u.id;
+                    const isSelf = currentUser?.id === u.id;
+                    const permCount = u.permissions?.length || 0;
+
+                    return (
+                      <div
+                        key={u.id}
+                        onClick={() => setSelectedUserId(u.id)}
+                        className={`p-3.5 flex items-center justify-between gap-3 cursor-pointer transition-all ${
+                          isSelected
+                            ? 'bg-[#EBE6D8]/60 border-l-4 border-[#0E4D82]'
+                            : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <img
+                            src={u.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
+                            alt={u.name}
+                            className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                            referrerPolicy="no-referrer"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="font-bold text-xs text-[#0E4D82] truncate">
+                                {u.name}
+                              </p>
+                              {isSelf && (
+                                <span className="text-[9px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded-full">
+                                  Tú
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              @{u.username} • PIN: <span className="font-mono font-bold text-slate-700">••••</span>
+                            </p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <span className="text-[10px] font-bold text-[#D9784D] uppercase">
+                                {u.role}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                • {permCount} módulos activos
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          {u.role !== 'superadmin' && users.length > 1 && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (window.confirm(`¿Deseas desvincular a ${u.name}?`)) {
+                                  deleteUser(u.id);
+                                }
+                              }}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                              title="Eliminar empleado"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right Column: Permission Matrix for Selected User (7 cols) */}
+              <div className="lg:col-span-7 bg-white rounded-2xl border border-[#5D8AA8]/30 shadow-xs p-5 space-y-5">
+                {selectedUser ? (
+                  <>
+                    {/* User Profile Header */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={selectedUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
+                          alt={selectedUser.name}
+                          className="w-12 h-12 rounded-full object-cover border-2 border-[#0E4D82] shrink-0"
+                          referrerPolicy="no-referrer"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-bold text-base text-[#0E4D82] truncate">
+                              {selectedUser.name}
+                            </h4>
+                            <span className="text-[10px] font-bold px-2 py-0.5 bg-[#0E4D82]/10 text-[#0E4D82] rounded-full border border-[#0E4D82]/20">
+                              {selectedUser.roleLabel}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            Usuario: <strong>@{selectedUser.username}</strong> • PIN de acceso: <strong className="font-mono text-slate-700">{selectedUser.pin}</strong>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Quick Presets by Role */}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const all = SYSTEM_MODULES_LIST.map(m => m.id);
+                            updateUserPermissions(selectedUser.id, all);
+                          }}
+                          className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
+                          title="Conceder acceso total a todos los 12 módulos"
+                        >
+                          Todos (12)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateUserPermissions(selectedUser.id, ['waiter_orders', 'waiter_shifts', 'pos']);
+                          }}
+                          className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
+                          title="Preset estándar para meseros"
+                        >
+                          Preset Mesero
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateUserPermissions(selectedUser.id, ['pos', 'reports_z', 'expenses', 'finance', 'waiter_orders', 'ai_copilot']);
+                          }}
+                          className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
+                          title="Preset estándar para cajeros"
+                        >
+                          Preset Cajero
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateUserPermissions(selectedUser.id, ['kds', 'inventory']);
+                          }}
+                          className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
+                          title="Preset estándar para cocina"
+                        >
+                          Preset Cocina
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Permissions Grid Toggles */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h5 className="font-bold text-xs uppercase tracking-wider text-slate-600">
+                          Matriz de Módulos Autorizados ({selectedUser.permissions?.length || 0} / 12)
+                        </h5>
+                        <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Sincronización en vivo</span>
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {SYSTEM_MODULES_LIST.map((mod) => {
+                          const hasPermission = selectedUser.role === 'superadmin' || (selectedUser.permissions || []).includes(mod.id);
+                          const isSuperAdminLocked = selectedUser.role === 'superadmin' && mod.id === 'superadmin';
+
+                          return (
+                            <div
+                              key={mod.id}
+                              onClick={() => {
+                                if (isSuperAdminLocked) return;
+                                const currentPerms = selectedUser.permissions || [];
+                                const nextPerms = currentPerms.includes(mod.id)
+                                  ? currentPerms.filter(id => id !== mod.id)
+                                  : [...currentPerms, mod.id];
+                                updateUserPermissions(selectedUser.id, nextPerms);
+                              }}
+                              className={`p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition-all select-none ${
+                                hasPermission
+                                  ? 'bg-gradient-to-r from-white to-[#5D8AA8]/10 border-[#0E4D82]/40 shadow-xs'
+                                  : 'bg-slate-50/70 border-slate-200 opacity-60 hover:opacity-90'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                <div className={`p-2 rounded-lg shrink-0 ${
+                                  hasPermission ? 'bg-[#0E4D82] text-white' : 'bg-slate-200 text-slate-600'
+                                }`}>
+                                  <mod.icon className="w-4 h-4" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-bold text-xs text-[#0E4D82] truncate">
+                                    {mod.name}
+                                  </p>
+                                  <p className="text-[10px] text-slate-500 truncate">
+                                    {mod.desc}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Toggle Switch */}
+                              <div className="shrink-0">
+                                <div className={`w-9 h-5 rounded-full p-0.5 transition-colors duration-200 ease-in-out ${
+                                  hasPermission ? 'bg-[#D9784D]' : 'bg-slate-300'
+                                }`}>
+                                  <div className={`w-4 h-4 rounded-full bg-white shadow-sm transform transition-transform duration-200 ease-in-out ${
+                                    hasPermission ? 'translate-x-4' : 'translate-x-0'
+                                  }`} />
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-center py-12 text-slate-400">
+                    <Users className="w-10 h-10 mx-auto mb-2 opacity-40 text-[#0E4D82]" />
+                    <p className="text-xs font-semibold">Selecciona un empleado para editar sus permisos</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* TAB 1: SUCURSALES & HARDWARE (58mm vs 80mm CONFIGURATION) */}
         {activeTab === 'branches' && (
           <div className="space-y-6">

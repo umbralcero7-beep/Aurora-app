@@ -413,14 +413,14 @@ export const PosModule: React.FC = () => {
                         <span className="font-mono text-[10px] font-bold text-[#5D8AA8] bg-[#5D8AA8]/10 px-1.5 py-0.5 rounded">
                           {item.code}
                         </span>
-                        <span className="text-[10px] uppercase font-bold text-slate-400">
+                        <span className="text-[10px] uppercase font-bold text-slate-600">
                           {item.station.replace('_', ' ')}
                         </span>
                       </div>
-                      <h4 className="font-['Outfit'] font-bold text-sm text-[#0E4D82] line-clamp-1 group-hover:text-[#D9784D] transition-colors">
+                      <h4 className="font-['Outfit'] font-bold text-sm text-[#0E4D82] line-clamp-2 group-hover:text-[#D9784D] transition-colors min-h-[2.5rem]">
                         {item.name}
                       </h4>
-                      <p className="text-[11px] text-slate-500 line-clamp-2 mt-1 leading-snug">
+                      <p className="text-[11px] text-slate-600 line-clamp-2 mt-1 leading-snug">
                         {item.description}
                       </p>
                     </div>
@@ -511,7 +511,7 @@ export const PosModule: React.FC = () => {
 
                   <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-bold">Total Cuenta</span>
+                      <span className="text-[10px] text-slate-600 uppercase font-bold">Total Cuenta</span>
                       <p className="text-base font-extrabold text-[#D9784D]">${(ord.total ?? 0).toLocaleString()} COP</p>
                     </div>
 
@@ -535,14 +535,14 @@ export const PosModule: React.FC = () => {
       {/* RIGHT AREA: Touch POS Cart & Real-time Bill Engine */}
       <div className="w-full lg:w-96 bg-white rounded-2xl shadow-lg border border-[#5D8AA8]/40 flex flex-col overflow-hidden shrink-0">
         {/* Cart Header */}
-        <div className="p-4 bg-[#0E4D82] text-white flex items-center justify-between border-b border-[#5D8AA8]">
-          <div className="flex items-center gap-2">
-            <Receipt className="w-5 h-5 text-[#D9784D]" />
-            <div>
-              <h3 className="font-['Outfit'] font-bold text-sm text-white">
-                {activeTable ? activeTable.name : 'Venta Rápida POS'}
+        <div className="p-4 bg-[#0E4D82] text-white flex items-center justify-between border-b border-[#5D8AA8] min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <Receipt className="w-5 h-5 text-[#D9784D] shrink-0" />
+            <div className="min-w-0 flex-1">
+              <h3 className="font-['Outfit'] font-bold text-sm text-white truncate max-w-[180px] sm:max-w-[220px]">
+                {activeTable ? `${activeTable.name} (${activeTable.zone.replace('_', ' ')})` : 'Venta Rápida POS'}
               </h3>
-              <p className="text-[10px] text-[#EBE6D8]/80">
+              <p className="text-[10px] text-[#EBE6D8]/80 truncate">
                 {activeTable?.waiterName ? `Mesero: ${activeTable.waiterName}` : 'Caja Principal'}
               </p>
             </div>
@@ -564,10 +564,10 @@ export const PosModule: React.FC = () => {
         {/* Cart Items List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-2.5 custom-scrollbar min-h-0">
           {cartItems.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 py-12">
-              <Utensils className="w-10 h-10 mb-2 opacity-30 text-[#0E4D82]" />
-              <p className="text-xs font-semibold">El carrito está vacío</p>
-              <p className="text-[10px] text-slate-400">Selecciona platos del catálogo para facturar</p>
+            <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 py-12">
+              <Utensils className="w-10 h-10 mb-2 opacity-40 text-[#0E4D82]" />
+              <p className="text-xs font-bold text-slate-700">El carrito está vacío</p>
+              <p className="text-[10px] text-slate-500">Selecciona platos del catálogo para facturar</p>
             </div>
           ) : (
             cartItems.map((it) => (
@@ -820,7 +820,7 @@ export const PosModule: React.FC = () => {
 
                   {/* Banknote Denominations (COP) - Sum on Click */}
                   <div>
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1.5">
+                    <span className="text-[10px] font-bold uppercase text-slate-600 block mb-1.5">
                       Sumar Billetes Recibidos (+):
                     </span>
                     <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -849,7 +849,7 @@ export const PosModule: React.FC = () => {
                   {/* Smart Suggested Total Presets (1-Touch) */}
                   {suggestedCashPresets.length > 0 && (
                     <div>
-                      <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1.5">
+                      <span className="text-[10px] font-bold uppercase text-slate-600 block mb-1.5">
                         Monto Directo Sugerido (Fijar valor):
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -883,7 +883,7 @@ export const PosModule: React.FC = () => {
                       placeholder="0"
                       className="flex-1 bg-transparent border-none font-mono text-base font-extrabold text-[#0E4D82] focus:outline-none"
                     />
-                    <span className="text-xs font-bold text-slate-400 pr-2">COP</span>
+                    <span className="text-xs font-bold text-slate-600 pr-2">COP</span>
                   </div>
 
                   {/* Live Dynamic Change / Vueltas Display */}

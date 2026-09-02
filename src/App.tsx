@@ -8,6 +8,7 @@ import { DianXmlModal } from './components/common/DianXmlModal';
 import { PwaInstallBanner } from './components/common/PwaInstallBanner';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { LockScreenModal } from './components/auth/LockScreenModal';
+import { RestrictedAccessView } from './components/common/RestrictedAccessView';
 
 // 12 Gastronomic Modules
 import { PosModule } from './components/modules/PosModule';
@@ -29,10 +30,16 @@ const MainContent: React.FC = () => {
     viewingReceiptOrder,
     setViewingReceiptOrder,
     viewingXmlOrder,
-    setViewingXmlOrder
+    setViewingXmlOrder,
+    isModuleAllowed
   } = useAurora();
 
   const renderActiveModule = () => {
+    // 1. RBAC Guard: If user does not have permission for the requested module, show RestrictedAccessView
+    if (!isModuleAllowed(activeModule)) {
+      return <RestrictedAccessView />;
+    }
+
     switch (activeModule) {
       case 'pos':
         return <PosModule />;

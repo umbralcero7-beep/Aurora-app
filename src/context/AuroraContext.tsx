@@ -3,12 +3,15 @@
  * Multi-Tenant State, WebSocket Simulator, DIAN Fiscal Engine & POS Dispatcher
  */
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ModuleType,
   RestaurantTable,
   MenuItem,
   InventoryItem,
+  OperationalSupply,
+  PurchaseInvoice,
+  PurchaseInvoiceItem,
   Supplier,
   ExpenseRecord,
   Customer,
@@ -22,6 +25,7 @@ import {
   PaymentMethod,
   ZReportClose,
   User,
+  UserRole,
   TenantRegistrationPayload,
   LicenseSerialCertificate
 } from '../types';
@@ -31,6 +35,8 @@ import {
   INITIAL_TABLES,
   INITIAL_MENU,
   INITIAL_INVENTORY,
+  INITIAL_OPERATIONAL_SUPPLIES,
+  INITIAL_PURCHASE_INVOICES,
   INITIAL_SUPPLIERS,
   INITIAL_EXPENSES,
   INITIAL_WAITER_SHIFTS,
@@ -134,11 +140,24 @@ interface AuroraContextType {
   expenses: ExpenseRecord[];
   addExpense: (expense: Omit<ExpenseRecord, 'id' | 'voucherNumber'>) => void;
 
-  // Inventory & Recipes
+  // Inventory, Supplies & Purchases
   inventory: InventoryItem[];
+  operationalSupplies: OperationalSupply[];
   menu: MenuItem[];
   suppliers: Supplier[];
+  purchaseInvoices: PurchaseInvoice[];
   restockInventory: (itemId: string, addedQuantity: number) => void;
+  addOperationalSupply: (supply: Omit<OperationalSupply, 'id'>) => OperationalSupply;
+  updateOperationalSupply: (id: string, updated: Partial<OperationalSupply>) => void;
+  restockOperationalSupply: (id: string, addedQuantity: number) => void;
+  addSupplier: (supplier: Omit<Supplier, 'id'>) => Supplier;
+  updateSupplier: (id: string, updated: Partial<Supplier>) => void;
+  deleteSupplier: (id: string) => void;
+  recordPurchaseInvoice: (invoice: Omit<PurchaseInvoice, 'id' | 'createdAt'>) => PurchaseInvoice;
+  bulkAddMenuItems: (items: Omit<MenuItem, 'id'>[]) => { addedCount: number; updatedCount: number };
+  addMenuItem: (item: Omit<MenuItem, 'id'>) => MenuItem;
+  updateMenuItem: (id: string, updated: Partial<MenuItem>) => void;
+  cancelDeliveryOrder: (deliveryId: string, reason?: string) => void;
   customers: Customer[];
   addCustomer: (customer: Omit<Customer, 'id' | 'orderCount' | 'totalSpent'>) => Customer;
   drivers: Driver[];
@@ -210,10 +229,58 @@ interface AuroraContextType {
   activeLicense: LicenseSerialCertificate | null;
   setActiveLicense: (lic: LicenseSerialCertificate | null) => void;
 
+  // RBAC & Permission Control
+  isModuleAllowed: (mod: ModuleType) => boolean;
+  allowedModules: ModuleType[];
+  saveUser: (userData: Partial<User> & { name: string; username: string; role: UserRole; pin: string }) => User;
+  updateUserPermissions: (userId: string, permissions: ModuleType[]) => void;
+  deleteUser: (userId: string) => void;
+
   // Real-time Event Log / WebSocket simulation
   liveEvents: { id: string; timestamp: string; title: string; detail: string; type: 'pos' | 'kds' | 'dian' | 'delivery' }[];
   triggerLiveEvent: (title: string, detail: string, type: 'pos' | 'kds' | 'dian' | 'delivery') => void;
 }
+
+const ALL_SYSTEM_MODULES: ModuleType[] = [
+  'pos',
+  'reports_z',
+  'expenses',
+  'inventory',
+  'finance',
+  'waiter_orders',
+  'kds',
+  'deliveries',
+  'drivers',
+  'waiter_shifts',
+  'ai_copilot',
+  'superadmin'
+];
+
+export const getUserAllowedModules = (user: User | null | undefined): ModuleType[] => {
+  if (!user) return [];
+  if (user.role === 'superadmin') return ALL_SYSTEM_MODULES;
+  if (Array.isArray(user.permissions) && user.permissions.length > 0) {
+    return user.permissions;
+  }
+  // Default presets based on role if permissions array is not defined
+  if (user.role === 'cajero') return ['pos', 'reports_z', 'expenses', 'finance', 'waiter_orders', 'ai_copilot'];
+  if (user.role === 'mesero') return ['waiter_orders', 'waiter_shifts', 'pos'];
+  if (user.role === 'cocinero') return ['kds', 'inventory'];
+  if (user.role === 'repartidor') return ['deliveries', 'drivers'];
+  if (user.role === 'admin') return ALL_SYSTEM_MODULES.filter(m => m !== 'superadmin');
+  return ['pos'];
+};
+
+export const getDefaultModuleForUser = (user: User | null | undefined): ModuleType => {
+  if (!user) return 'pos';
+  const allowed = getUserAllowedModules(user);
+  if (user.role === 'mesero' && allowed.includes('waiter_orders')) return 'waiter_orders';
+  if (user.role === 'cocinero' && allowed.includes('kds')) return 'kds';
+  if (user.role === 'repartidor' && allowed.includes('deliveries')) return 'deliveries';
+  if (user.role === 'cajero' && allowed.includes('pos')) return 'pos';
+  if (user.role === 'superadmin' && allowed.includes('superadmin')) return 'superadmin';
+  return allowed[0] || 'pos';
+};
 
 const AuroraContext = createContext<AuroraContextType | null>(null);
 
@@ -242,10 +309,12 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [customers, setCustomers] = useState<Customer[]>(INITIAL_CUSTOMERS);
   const [drivers, setDrivers] = useState<Driver[]>(INITIAL_DRIVERS);
 
-  // Inventory & Expenses
+  // Inventory, Supplies, Menu & Expenses
   const [inventory, setInventory] = useState<InventoryItem[]>(INITIAL_INVENTORY);
-  const [menu] = useState<MenuItem[]>(INITIAL_MENU);
-  const [suppliers] = useState<Supplier[]>(INITIAL_SUPPLIERS);
+  const [operationalSupplies, setOperationalSupplies] = useState<OperationalSupply[]>(INITIAL_OPERATIONAL_SUPPLIES);
+  const [menu, setMenu] = useState<MenuItem[]>(INITIAL_MENU);
+  const [suppliers, setSuppliers] = useState<Supplier[]>(INITIAL_SUPPLIERS);
+  const [purchaseInvoices, setPurchaseInvoices] = useState<PurchaseInvoice[]>(INITIAL_PURCHASE_INVOICES);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>(INITIAL_EXPENSES);
 
   // Waiters & Shifts
@@ -255,14 +324,30 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Z-Reports
   const [zReports, setZReports] = useState<ZReportClose[]>(INITIAL_Z_REPORTS);
 
-  // Auth & Session State
-  const [users, setUsers] = useState<User[]>(INITIAL_USERS);
+  // Auth & Session State with Persistent Local Storage Database
+  const [users, setUsers] = useState<User[]>(() => {
+    try {
+      const savedUsers = localStorage.getItem('aurora_users_db');
+      if (savedUsers) {
+        const parsed = JSON.parse(savedUsers);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      // ignore
+    }
+    return INITIAL_USERS;
+  });
+
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     try {
       const saved = localStorage.getItem('aurora_session_user');
       if (saved) {
         const parsed = JSON.parse(saved);
-        const match = INITIAL_USERS.find(u => u.id === parsed.id);
+        const savedDb = localStorage.getItem('aurora_users_db');
+        const userPool = savedDb ? JSON.parse(savedDb) : INITIAL_USERS;
+        const match = userPool.find((u: User) => u.id === parsed.id || u.username === parsed.username);
         return match || parsed;
       }
     } catch (e) {
@@ -829,6 +914,21 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     triggerLiveEvent('Estado Domicilio', `Pedido ${deliveryId} actualizado a: ${status}`, 'delivery');
   };
 
+  const cancelDeliveryOrder = (deliveryId: string, reason = 'Cancelado por el operador/cliente') => {
+    sounds.playBeep(350, 0.1, 'sawtooth');
+    setDeliveries(prev => prev.map(del => {
+      if (del.id === deliveryId) {
+        return {
+          ...del,
+          status: 'cancelled' as const,
+          cancelledReason: reason
+        };
+      }
+      return del;
+    }));
+    triggerLiveEvent('Domicilio Anulado', `Pedido ${deliveryId} marcado como anulado: "${reason}"`, 'delivery');
+  };
+
   // Waiter Shifts
   const openWaiterShift = (waiterName: string) => {
     const newShift: WaiterShift = {
@@ -864,7 +964,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     triggerLiveEvent('Gasto Registrado', `Egreso ${newExp.voucherNumber}: $${newExp.amount.toLocaleString()} - ${newExp.description}`, 'pos');
   };
 
-  // Inventory
+  // Inventory (Kitchen)
   const restockInventory = (itemId: string, addedQuantity: number) => {
     setInventory(prev => prev.map(inv => {
       if (inv.id === itemId) {
@@ -876,7 +976,176 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       return inv;
     }));
-    triggerLiveEvent('Entrada de Inventario', `Stock actualizado para insumo ${itemId} (+${addedQuantity})`, 'pos');
+    triggerLiveEvent('Entrada de Inventario Cocina', `Stock actualizado para insumo ${itemId} (+${addedQuantity})`, 'pos');
+  };
+
+  // Operational Supplies (Out of Kitchen)
+  const addOperationalSupply = (supplyData: Omit<OperationalSupply, 'id'>): OperationalSupply => {
+    const newSupply: OperationalSupply = {
+      ...supplyData,
+      id: `ops-${Date.now()}`
+    };
+    setOperationalSupplies(prev => [newSupply, ...prev]);
+    triggerLiveEvent('Insumo Operativo Creado', `Nuevo material registrado: ${newSupply.name}`, 'pos');
+    return newSupply;
+  };
+
+  const updateOperationalSupply = (id: string, updated: Partial<OperationalSupply>) => {
+    setOperationalSupplies(prev => prev.map(s => s.id === id ? { ...s, ...updated } : s));
+    triggerLiveEvent('Insumo Operativo Actualizado', `Material ${id} modificado`, 'pos');
+  };
+
+  const restockOperationalSupply = (id: string, addedQuantity: number) => {
+    setOperationalSupplies(prev => prev.map(s => {
+      if (s.id === id) {
+        return {
+          ...s,
+          currentStock: Number((s.currentStock + addedQuantity).toFixed(2)),
+          lastRestockedAt: new Date().toISOString().split('T')[0]
+        };
+      }
+      return s;
+    }));
+    triggerLiveEvent('Entrada Material Operativo', `Stock reabastecido para ${id} (+${addedQuantity})`, 'pos');
+  };
+
+  // Suppliers
+  const addSupplier = (supplierData: Omit<Supplier, 'id'>): Supplier => {
+    const newSupplier: Supplier = {
+      ...supplierData,
+      id: `sup-${Date.now()}`
+    };
+    setSuppliers(prev => [newSupplier, ...prev]);
+    triggerLiveEvent('Proveedor Registrado', `Proveedor añadido: ${newSupplier.name} (NIT: ${newSupplier.nit})`, 'pos');
+    return newSupplier;
+  };
+
+  const updateSupplier = (id: string, updated: Partial<Supplier>) => {
+    setSuppliers(prev => prev.map(s => s.id === id ? { ...s, ...updated } : s));
+    triggerLiveEvent('Proveedor Actualizado', `Datos de proveedor ${id} actualizados`, 'pos');
+  };
+
+  const deleteSupplier = (id: string) => {
+    setSuppliers(prev => prev.filter(s => s.id !== id));
+    triggerLiveEvent('Proveedor Eliminado', `Proveedor ${id} eliminado del directorio`, 'pos');
+  };
+
+  // Purchase Invoices
+  const recordPurchaseInvoice = (invoiceData: Omit<PurchaseInvoice, 'id' | 'createdAt'>): PurchaseInvoice => {
+    const newInvoice: PurchaseInvoice = {
+      ...invoiceData,
+      id: `fac-com-${Date.now()}`,
+      createdAt: new Date().toISOString()
+    };
+
+    // Update stocks automatically
+    newInvoice.items.forEach(item => {
+      if (item.supplyType === 'insumo_cocina' && item.supplyId) {
+        setInventory(prev => prev.map(inv => {
+          if (inv.id === item.supplyId || inv.name.toLowerCase() === item.name.toLowerCase()) {
+            return {
+              ...inv,
+              currentStock: Number((inv.currentStock + item.quantity).toFixed(2)),
+              unitCost: item.unitCost,
+              lastRestockedAt: newInvoice.date
+            };
+          }
+          return inv;
+        }));
+      } else if (item.supplyType === 'material_operativo' && item.supplyId) {
+        setOperationalSupplies(prev => prev.map(ops => {
+          if (ops.id === item.supplyId || ops.name.toLowerCase() === item.name.toLowerCase()) {
+            return {
+              ...ops,
+              currentStock: Number((ops.currentStock + item.quantity).toFixed(2)),
+              unitCost: item.unitCost,
+              lastRestockedAt: newInvoice.date
+            };
+          }
+          return ops;
+        }));
+      }
+    });
+
+    // Record corresponding expense
+    const newExpense: ExpenseRecord = {
+      id: `exp-${Date.now()}`,
+      voucherNumber: `EG-COM-${newInvoice.invoiceNumber}`,
+      category: 'compras_insumos',
+      description: `Compra Factura ${newInvoice.invoiceNumber} - ${newInvoice.supplierName}`,
+      amount: newInvoice.totalAmount,
+      taxDeductible: true,
+      paidTo: newInvoice.supplierName,
+      paidAt: `${newInvoice.date} 12:00:00`,
+      approvedBy: newInvoice.receivedBy,
+      paymentMethod: (newInvoice.paymentMethod === 'credito_proveedor' ? 'efectivo' : newInvoice.paymentMethod) as PaymentMethod,
+      status: newInvoice.paymentStatus === 'paid' ? 'paid' : 'pending_approval'
+    };
+    setExpenses(prev => [newExpense, ...prev]);
+
+    setPurchaseInvoices(prev => [newInvoice, ...prev]);
+    sounds.playKitchenChime();
+    triggerLiveEvent(
+      'Factura de Compra Registrada',
+      `Factura ${newInvoice.invoiceNumber} (${newInvoice.supplierName}) por $${newInvoice.totalAmount.toLocaleString()} ingresada. Stocks actualizados.`,
+      'pos'
+    );
+    return newInvoice;
+  };
+
+  // Menu Management & Bulk Import
+  const addMenuItem = (itemData: Omit<MenuItem, 'id'>): MenuItem => {
+    const newItem: MenuItem = {
+      ...itemData,
+      id: `m-${Date.now()}`
+    };
+    setMenu(prev => [newItem, ...prev]);
+    triggerLiveEvent('Plato Agregado al Menú', `${newItem.name} ($${newItem.price.toLocaleString()}) añadido a la carta`, 'pos');
+    return newItem;
+  };
+
+  const updateMenuItem = (id: string, updated: Partial<MenuItem>) => {
+    setMenu(prev => prev.map(m => m.id === id ? { ...m, ...updated } : m));
+    triggerLiveEvent('Plato Actualizado', `Plato ${id} modificado en carta`, 'pos');
+  };
+
+  const bulkAddMenuItems = (items: Omit<MenuItem, 'id'>[]): { addedCount: number; updatedCount: number } => {
+    let added = 0;
+    let updated = 0;
+
+    setMenu(prevMenu => {
+      const nextMenu = [...prevMenu];
+      items.forEach(newItem => {
+        const existingIdx = nextMenu.findIndex(
+          m => (newItem.code && m.code.toLowerCase() === newItem.code.toLowerCase()) ||
+               m.name.toLowerCase() === newItem.name.toLowerCase()
+        );
+        if (existingIdx !== -1) {
+          nextMenu[existingIdx] = {
+            ...nextMenu[existingIdx],
+            ...newItem,
+            id: nextMenu[existingIdx].id
+          };
+          updated++;
+        } else {
+          nextMenu.push({
+            ...newItem,
+            id: `m-bulk-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
+          });
+          added++;
+        }
+      });
+      return nextMenu;
+    });
+
+    sounds.playKitchenChime();
+    triggerLiveEvent(
+      'Carga Masiva de Menú Completada',
+      `Se procesaron ${items.length} platos (${added} nuevos creados, ${updated} actualizados)`,
+      'pos'
+    );
+
+    return { addedCount: added, updatedCount: updated };
   };
 
   const addCustomer = (custData: Omit<Customer, 'id' | 'orderCount' | 'totalSpent'>): Customer => {
@@ -1400,6 +1669,145 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   };
 
+  const isModuleAllowed = useCallback((mod: ModuleType): boolean => {
+    if (!currentUser) return false;
+    if (currentUser.role === 'superadmin') return true;
+    const allowed = getUserAllowedModules(currentUser);
+    return allowed.includes(mod);
+  }, [currentUser]);
+
+  const allowedModules = useMemo(() => {
+    return getUserAllowedModules(currentUser);
+  }, [currentUser]);
+
+  // Auto-sync / Route protection: if current user is not allowed in activeModule, switch to their primary default
+  useEffect(() => {
+    if (isAuthenticated && currentUser && allowedModules.length > 0) {
+      if (!isModuleAllowed(activeModule)) {
+        const defaultMod = getDefaultModuleForUser(currentUser);
+        setActiveModule(defaultMod);
+      }
+    }
+  }, [currentUser, isAuthenticated, allowedModules, activeModule, isModuleAllowed]);
+
+  const saveUser = useCallback((userData: Partial<User> & { name: string; username: string; role: UserRole; pin: string }): User => {
+    const existingIndex = users.findIndex(u => (userData.id && u.id === userData.id) || u.username.toLowerCase() === userData.username.toLowerCase());
+    let updatedUser: User;
+
+    const roleLabelMap: Record<UserRole, string> = {
+      superadmin: 'SuperAdmin SaaS & Propietario',
+      admin: 'Administrador de Sede',
+      cajero: 'Cajero Principal & Facturación',
+      mesero: 'Mesero & Comandero',
+      cocinero: 'Cocinero & Jefe de Partida',
+      repartidor: 'Repartidor / Motorizado'
+    };
+
+    if (existingIndex >= 0) {
+      const existing = users[existingIndex];
+      updatedUser = {
+        ...existing,
+        ...userData,
+        roleLabel: userData.roleLabel || (userData.role ? roleLabelMap[userData.role] : existing.roleLabel),
+        permissions: userData.permissions || existing.permissions || getUserAllowedModules(existing)
+      };
+      setUsers(prev => {
+        const next = [...prev];
+        next[existingIndex] = updatedUser;
+        try {
+          localStorage.setItem('aurora_users_db', JSON.stringify(next));
+        } catch (e) {
+          // ignore
+        }
+        return next;
+      });
+    } else {
+      const newId = userData.id || `usr-${Date.now().toString(36)}`;
+      const defaultAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80';
+
+      updatedUser = {
+        id: newId,
+        name: userData.name,
+        username: userData.username.trim().toLowerCase(),
+        email: userData.email || `${userData.username.trim().toLowerCase()}@${tenant.companyName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'auroragastro'}.co`,
+        role: userData.role,
+        roleLabel: userData.roleLabel || roleLabelMap[userData.role] || 'Personal',
+        pin: userData.pin,
+        avatar: userData.avatar || defaultAvatar,
+        branchId: userData.branchId || activeBranch.id,
+        phone: userData.phone || '+57 300 000 0000',
+        badgeCode: userData.badgeCode || `AUR-${Math.floor(100 + Math.random() * 900)}`,
+        permissions: userData.permissions || getUserAllowedModules({ role: userData.role } as User)
+      };
+
+      setUsers(prev => {
+        const next = [updatedUser, ...prev];
+        try {
+          localStorage.setItem('aurora_users_db', JSON.stringify(next));
+        } catch (e) {
+          // ignore
+        }
+        return next;
+      });
+    }
+
+    if (currentUser && (currentUser.id === updatedUser.id || currentUser.username === updatedUser.username)) {
+      setCurrentUser(updatedUser);
+      try {
+        localStorage.setItem('aurora_session_user', JSON.stringify(updatedUser));
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    sounds.playCashRegister();
+    triggerLiveEvent(
+      'Personal & Permisos (RBAC)',
+      `Actualizado: ${updatedUser.name} (${updatedUser.roleLabel}) con ${updatedUser.permissions?.length || 0} módulos`,
+      'pos'
+    );
+    return updatedUser;
+  }, [users, currentUser, activeBranch.id, tenant.companyName]);
+
+  const updateUserPermissions = useCallback((userId: string, permissions: ModuleType[]) => {
+    setUsers(prev => {
+      const next = prev.map(u => u.id === userId ? { ...u, permissions } : u);
+      try {
+        localStorage.setItem('aurora_users_db', JSON.stringify(next));
+      } catch (e) {
+        // ignore
+      }
+      return next;
+    });
+
+    if (currentUser?.id === userId) {
+      const updatedCurrent = { ...currentUser, permissions };
+      setCurrentUser(updatedCurrent);
+      try {
+        localStorage.setItem('aurora_session_user', JSON.stringify(updatedCurrent));
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    sounds.playBeep();
+    triggerLiveEvent('Permisos RBAC Modificados', `Permisos actualizados para usuario ID ${userId}`, 'pos');
+  }, [currentUser]);
+
+  const deleteUser = useCallback((userId: string) => {
+    setUsers(prev => {
+      const next = prev.filter(u => u.id !== userId);
+      try {
+        localStorage.setItem('aurora_users_db', JSON.stringify(next));
+      } catch (e) {
+        // ignore
+      }
+      return next;
+    });
+    sounds.playBeep(220, 0.1);
+    triggerLiveEvent('Usuario Desvinculado', `Empleado ID ${userId} eliminado de la sucursal`, 'pos');
+  }, []);
+
   return (
     <AuroraContext.Provider
       value={{
@@ -1418,7 +1826,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         activeLicense,
         setActiveLicense,
 
-        // Auth
+        // Auth & RBAC
         users,
         currentUser,
         isAuthenticated,
@@ -1430,6 +1838,11 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         unlockTerminal,
         logout,
         switchUser,
+        isModuleAllowed,
+        allowedModules,
+        saveUser,
+        updateUserPermissions,
+        deleteUser,
 
         cartItems,
         addToCart,
@@ -1469,6 +1882,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         deliveries,
         createDeliveryOrder,
         updateDeliveryStatus,
+        cancelDeliveryOrder,
 
         waiterShifts,
         activeShift,
@@ -1479,9 +1893,21 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         addExpense,
 
         inventory,
+        operationalSupplies,
         menu,
         suppliers,
+        purchaseInvoices,
         restockInventory,
+        addOperationalSupply,
+        updateOperationalSupply,
+        restockOperationalSupply,
+        addSupplier,
+        updateSupplier,
+        deleteSupplier,
+        recordPurchaseInvoice,
+        addMenuItem,
+        updateMenuItem,
+        bulkAddMenuItems,
         customers,
         addCustomer,
         drivers,

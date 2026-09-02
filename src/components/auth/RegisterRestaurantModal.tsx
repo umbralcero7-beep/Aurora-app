@@ -7,7 +7,6 @@ import {
   generateClientLicenseSerial,
   USD_TO_COP_EXCHANGE_RATE
 } from '../../data/modulesPricing';
-import { RUST_AXUM_MAIN_RS, RUST_AXUM_CARGO_TOML } from '../../data/rustAxumCode';
 import { ModuleType, LicenseSerialCertificate } from '../../types';
 import {
   Building2,
@@ -27,7 +26,6 @@ import {
   ArrowRight,
   ArrowLeft,
   X,
-  Code2,
   DollarSign,
   Layers,
   Cpu,
@@ -86,9 +84,6 @@ export const RegisterRestaurantModal: React.FC<RegisterRestaurantModalProps> = (
   const [generatedLicense, setGeneratedLicense] = useState<LicenseSerialCertificate | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [copiedSerial, setCopiedSerial] = useState<boolean>(false);
-  const [copiedCode, setCopiedCode] = useState<boolean>(false);
-  const [showRustCodeModal, setShowRustCodeModal] = useState<boolean>(false);
-  const [rustTab, setRustTab] = useState<'main' | 'cargo'>('main');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Live Price Calculation
@@ -191,13 +186,6 @@ export const RegisterRestaurantModal: React.FC<RegisterRestaurantModalProps> = (
     setTimeout(() => setCopiedSerial(false), 2000);
   };
 
-  const handleCopyRustCode = () => {
-    const textToCopy = rustTab === 'main' ? RUST_AXUM_MAIN_RS : RUST_AXUM_CARGO_TOML;
-    navigator.clipboard.writeText(textToCopy);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
-  };
-
   const getModuleIcon = (iconName: string) => {
     switch (iconName) {
       case 'Store': return <Store className="w-5 h-5" />;
@@ -237,14 +225,6 @@ export const RegisterRestaurantModal: React.FC<RegisterRestaurantModalProps> = (
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowRustCodeModal(true)}
-              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold flex items-center gap-1.5 border border-white/10 transition-colors"
-              title="Ver endpoint y algoritmo en Rust (Axum)"
-            >
-              <Code2 className="w-3.5 h-3.5 text-orange-400" />
-              <span className="hidden sm:inline">Código Rust Axum</span>
-            </button>
             <button
               onClick={onClose}
               className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
@@ -682,94 +662,20 @@ export const RegisterRestaurantModal: React.FC<RegisterRestaurantModalProps> = (
             </div>
 
             {/* Actions */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+            <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => setShowRustCodeModal(true)}
-                className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1.5"
+                onClick={onClose}
+                className="w-full sm:w-auto px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
               >
-                <Code2 className="w-4 h-4 text-orange-500" />
-                <span>Ver implementación en Rust Axum (Código Fuente)</span>
+                <Store className="w-4 h-4 text-amber-400" />
+                <span>Ingresar a Mi Restaurante Ahora</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
-
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="w-full sm:w-auto px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
-                >
-                  <Store className="w-4 h-4 text-amber-400" />
-                  <span>Ingresar a Mi Restaurante Ahora</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
             </div>
           </div>
         )}
       </div>
-
-      {/* RUST AXUM CODE MODAL */}
-      {showRustCodeModal && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="relative w-full max-w-4xl bg-slate-950 rounded-3xl border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="px-6 py-4 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-orange-500/20 text-orange-400 flex items-center justify-center font-bold font-mono">
-                  🦀
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    Rust (Axum + Tokio + Sqlx) Microservice Architecture
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Endpoints de Autenticación, Firma HMAC-SHA256 y Serialización
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <div className="flex rounded-lg bg-slate-800 p-0.5 text-xs">
-                  <button
-                    onClick={() => setRustTab('main')}
-                    className={`px-3 py-1 rounded-md font-mono transition-colors ${
-                      rustTab === 'main' ? 'bg-orange-600 text-white' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    src/main.rs
-                  </button>
-                  <button
-                    onClick={() => setRustTab('cargo')}
-                    className={`px-3 py-1 rounded-md font-mono transition-colors ${
-                      rustTab === 'cargo' ? 'bg-orange-600 text-white' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    Cargo.toml
-                  </button>
-                </div>
-                <button
-                  onClick={handleCopyRustCode}
-                  className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                >
-                  {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedCode ? 'Copiado' : 'Copiar'}</span>
-                </button>
-                <button
-                  onClick={() => setShowRustCodeModal(false)}
-                  className="p-1.5 text-slate-400 hover:text-white"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="p-4 flex-1 overflow-auto bg-slate-950">
-              <pre className="text-xs font-mono text-slate-300 leading-relaxed select-all">
-                {rustTab === 'main' ? RUST_AXUM_MAIN_RS : RUST_AXUM_CARGO_TOML}
-              </pre>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

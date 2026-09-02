@@ -118,8 +118,13 @@ export const Sidebar: React.FC = () => {
     isSidebarCollapsed,
     setIsSidebarCollapsed,
     isMobileMenuOpen,
-    setIsMobileMenuOpen
+    setIsMobileMenuOpen,
+    isModuleAllowed
   } = aurora;
+
+  const visibleModules = React.useMemo(() => {
+    return MODULES.filter(item => isModuleAllowed(item.id));
+  }, [isModuleAllowed]);
 
   const handleSelectModule = (id: ModuleType) => {
     setActiveModule(id);
@@ -138,13 +143,15 @@ export const Sidebar: React.FC = () => {
         {/* Navigation Modules list with isolated scrolling */}
         <div className="py-3 px-2.5 space-y-1 overflow-y-auto flex-1 custom-scrollbar min-h-0">
           <div className="px-3 pb-2 text-[10px] uppercase font-bold tracking-wider text-[#5D8AA8] flex items-center justify-between">
-            {!isSidebarCollapsed && <span>Módulos Operativos (12)</span>}
+            {!isSidebarCollapsed && (
+              <span>Módulos Asignados ({visibleModules.length})</span>
+            )}
             <span className="font-mono text-[9px] bg-[#5D8AA8]/20 px-1.5 py-0.5 rounded text-[#EBE6D8]">
               v4.2 PRO
             </span>
           </div>
 
-          {MODULES.map((item) => {
+          {visibleModules.map((item) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;
             const count = item.badgeCount ? item.badgeCount(aurora) : 0;
@@ -357,16 +364,16 @@ export const Sidebar: React.FC = () => {
             </div>
           </div>
 
-          {/* 12 Modules Vertical List */}
+          {/* Modules Vertical List filtered by RBAC */}
           <div className="py-2 px-3 space-y-1 overflow-y-auto flex-1 custom-scrollbar">
             <div className="px-2 py-1.5 text-[10px] uppercase font-bold tracking-wider text-[#5D8AA8] flex items-center justify-between">
-              <span>Módulos del Sistema (12)</span>
+              <span>Módulos Asignados ({visibleModules.length})</span>
               <span className="font-mono text-[9px] bg-[#5D8AA8]/20 px-1.5 py-0.5 rounded text-[#EBE6D8]">
                 v4.2 PRO
               </span>
             </div>
 
-            {MODULES.map((item) => {
+            {visibleModules.map((item) => {
               const Icon = item.icon;
               const isActive = activeModule === item.id;
               const count = item.badgeCount ? item.badgeCount(aurora) : 0;

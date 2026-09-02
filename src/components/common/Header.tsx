@@ -22,7 +22,8 @@ export const Header: React.FC = () => {
     setActiveModule,
     updateBranchPrinterWidth,
     isMobileMenuOpen,
-    toggleMobileMenu
+    toggleMobileMenu,
+    isModuleAllowed
   } = useAurora();
 
   const [showBranchDropdown, setShowBranchDropdown] = useState(false);
@@ -235,16 +236,18 @@ export const Header: React.FC = () => {
           )}
         </div>
 
-        {/* Ghost Icon Button: IA Copilot */}
-        <button
-          id="btn-header-ai-copilot"
-          onClick={() => setActiveModule('ai_copilot')}
-          className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#5D8AA8]/30 hover:border-[#5D8AA8]/60 hover:bg-white/10 text-[#EBE6D8] text-xs font-semibold transition-all group active:scale-95"
-          title="Asistente de Inteligencia Operativa Copilot IA"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-[#D9784D] transition-transform group-hover:scale-110" />
-          <span className="hidden sm:inline">Copilot IA</span>
-        </button>
+        {/* Ghost Icon Button: IA Copilot (if allowed) */}
+        {isModuleAllowed('ai_copilot') && (
+          <button
+            id="btn-header-ai-copilot"
+            onClick={() => setActiveModule('ai_copilot')}
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#5D8AA8]/30 hover:border-[#5D8AA8]/60 hover:bg-white/10 text-[#EBE6D8] text-xs font-semibold transition-all group active:scale-95"
+            title="Asistente de Inteligencia Operativa Copilot IA"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#D9784D] transition-transform group-hover:scale-110" />
+            <span className="hidden sm:inline">Copilot IA</span>
+          </button>
+        )}
       </div>
     </header>
   );

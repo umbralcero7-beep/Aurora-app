@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { useAurora } from '../../context/AuroraContext';
 import { AuroraBrandLogo } from '../common/KineticFlowIsotype';
+import { RegisterRestaurantModal } from './RegisterRestaurantModal';
 import {
   Mail,
   Lock,
   ArrowRight,
   AlertCircle,
   Eye,
-  EyeOff
+  EyeOff,
+  Building2,
+  Sparkles
 } from 'lucide-react';
 import { sounds } from '../../utils/audio';
 
@@ -20,6 +23,7 @@ export const LoginScreen: React.FC = () => {
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [authError, setAuthError] = useState<{ message: string; code?: string } | null>(null);
+  const [isRegisterOpen, setIsRegisterOpen] = useState<boolean>(false);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -159,8 +163,27 @@ export const LoginScreen: React.FC = () => {
             </button>
           </form>
 
+          {/* Register New Restaurant Section */}
+          <div className="pt-2 border-t border-slate-800/80 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                sounds.playBeep(900, 0.05);
+                setIsRegisterOpen(true);
+              }}
+              className="w-full py-2.5 px-4 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 hover:border-amber-500/50 text-amber-400 text-xs font-bold transition-all flex items-center justify-center gap-2 group"
+            >
+              <Building2 className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
+              <span>Registrar Nuevo Restaurante</span>
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            </button>
+            <p className="text-[10px] text-slate-500 mt-2">
+              ¿Nuevo establecimiento? Configura tu sede, módulos y resolución DIAN en minutos.
+            </p>
+          </div>
+
           {/* Quick Demo Credentials for Fast Testing */}
-          <div className="pt-2">
+          <div className="pt-1">
             <div className="text-[11px] text-slate-500 font-medium mb-1.5 text-center">
               Acceso rápido para demostración (1-Click):
             </div>
@@ -187,6 +210,12 @@ export const LoginScreen: React.FC = () => {
           </div>
         </div>
       </main>
+
+      {/* Registration Modal */}
+      <RegisterRestaurantModal
+        isOpen={isRegisterOpen}
+        onClose={() => setIsRegisterOpen(false)}
+      />
     </div>
   );
 };

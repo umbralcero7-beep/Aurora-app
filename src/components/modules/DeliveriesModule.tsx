@@ -422,7 +422,7 @@ export const DeliveriesModule: React.FC = () => {
                             {addr.streetAddress}, {addr.neighborhood} ({addr.city})
                           </span>
                           {addr.instructions && (
-                            <p className="text-[10px] text-slate-400 italic">{addr.instructions}</p>
+                            <p className="text-[10px] text-slate-600 italic">{addr.instructions}</p>
                           )}
                         </div>
                       </label>
@@ -500,7 +500,7 @@ export const DeliveriesModule: React.FC = () => {
                   >
                     <div>
                       <h5 className="font-bold text-xs text-[#0E4D82] line-clamp-1">{item.name}</h5>
-                      <span className="text-[10px] text-slate-400 font-mono">{item.code}</span>
+                      <span className="text-[10px] text-slate-600 font-mono font-semibold">{item.code}</span>
                     </div>
                     <span className="font-extrabold text-xs text-[#D9784D] mt-2 font-mono">
                       ${(item.price ?? 0).toLocaleString('es-CO')} COP
@@ -519,7 +519,7 @@ export const DeliveriesModule: React.FC = () => {
 
                 <div className="space-y-2 max-h-48 overflow-y-auto py-2 custom-scrollbar">
                   {cartItems.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-6">No hay platos seleccionados</p>
+                    <p className="text-xs text-slate-600 text-center py-6 font-medium">No hay platos seleccionados</p>
                   ) : (
                     cartItems.map((it, idx) => (
                       <div key={idx} className="flex justify-between items-center text-xs text-slate-700">

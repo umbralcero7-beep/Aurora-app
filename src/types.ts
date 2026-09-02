@@ -213,6 +213,54 @@ export interface InventoryItem {
   lastRestockedAt: string;
 }
 
+export interface OperationalSupply {
+  id: string;
+  code: string;
+  name: string;
+  category: 'aseo_limpieza' | 'papeleria_pos' | 'mantenimiento_iluminacion' | 'menaje_operativo' | 'seguridad_epp';
+  currentStock: number;
+  minimumStock: number;
+  unit: 'unidad' | 'paquete' | 'rollo' | 'caja' | 'galon' | 'litro';
+  unitCost: number;
+  supplierId: string;
+  supplierName: string;
+  location: string;
+  lastRestockedAt: string;
+}
+
+export interface PurchaseInvoiceItem {
+  id: string;
+  supplyType: 'insumo_cocina' | 'material_operativo';
+  supplyId: string;
+  name: string;
+  quantity: number;
+  unit: string;
+  unitCost: number;
+  subtotal: number;
+  taxRate: number; // 0.19 or 0
+  taxAmount: number;
+  total: number;
+}
+
+export interface PurchaseInvoice {
+  id: string;
+  invoiceNumber: string;
+  supplierId: string;
+  supplierName: string;
+  supplierNit: string;
+  date: string;
+  dueDate?: string;
+  paymentMethod: PaymentMethod | 'credito_proveedor';
+  paymentStatus: 'paid' | 'pending';
+  items: PurchaseInvoiceItem[];
+  subtotal: number;
+  taxTotal: number;
+  totalAmount: number;
+  notes?: string;
+  receivedBy: string;
+  createdAt: string;
+}
+
 export interface Supplier {
   id: string;
   nit: string;
@@ -225,12 +273,14 @@ export interface Supplier {
   category?: string;
   deliveryDays?: string[];
   paymentTerms?: string;
+  address?: string;
+  city?: string;
 }
 
 export interface ExpenseRecord {
   id: string;
   voucherNumber: string;
-  category: 'materia_prima' | 'nomina' | 'servicios' | 'mantenimiento' | 'arriendo' | 'impuestos_dian' | 'marketing';
+  category: 'materia_prima' | 'compras_insumos' | 'nomina' | 'servicios' | 'mantenimiento' | 'arriendo' | 'impuestos_dian' | 'marketing';
   description: string;
   amount: number;
   taxDeductible: boolean;

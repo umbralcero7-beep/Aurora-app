@@ -7,6 +7,8 @@ import {
   RestaurantTable,
   MenuItem,
   InventoryItem,
+  OperationalSupply,
+  PurchaseInvoice,
   Supplier,
   ExpenseRecord,
   Customer,
@@ -130,11 +132,120 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
 ];
 
 export const INITIAL_SUPPLIERS: Supplier[] = [
-  { id: 'sup-1', nit: '900.541.220-4', name: 'Carnes Premium Los Andes', contactName: 'Julián Morales', phone: '310 445 9901', email: 'pedidos@carneslosandes.com', paymentTermsDays: 15, leadTimeDays: 1, category: 'Carnes & Cortes', deliveryDays: ['Lun', 'Mié', 'Vie'], paymentTerms: '15 días neto' },
-  { id: 'sup-2', nit: '860.123.998-1', name: 'Lácteos del Valle Boyacense', contactName: 'Martha Suárez', phone: '315 221 4488', email: 'ventas@lacteosboyaca.co', paymentTermsDays: 30, leadTimeDays: 2, category: 'Lácteos & Quesos', deliveryDays: ['Mar', 'Jue'], paymentTerms: '30 días neto' },
-  { id: 'sup-3', nit: '890.900.120-7', name: 'Distribuidora Licores de Antioquia', contactName: 'Felipe Henao', phone: '300 889 1234', email: 'fhenao@licoresantioquia.com', paymentTermsDays: 7, leadTimeDays: 1, category: 'Licores & Bar', deliveryDays: ['Mié', 'Sáb'], paymentTerms: 'Contado / 7 días' },
-  { id: 'sup-4', nit: '901.229.870-9', name: 'Agrícola del Oriente SAS', contactName: 'Guillermo Restrepo', phone: '318 777 4432', email: 'agricola@oriente.com.co', paymentTermsDays: 8, leadTimeDays: 1, category: 'Frutas & Verduras', deliveryDays: ['Lun', 'Mié', 'Vie'], paymentTerms: '8 días' },
-  { id: 'sup-5', nit: '901.882.110-3', name: 'Empaques Biodegradables SAS', contactName: 'Andrea Cardona', phone: '312 900 3311', email: 'contacto@empaqueseco.com', paymentTermsDays: 30, leadTimeDays: 3, category: 'Empaques & Desechables', deliveryDays: ['Jue'], paymentTerms: '30 días' }
+  { id: 'sup-1', nit: '900.541.220-4', name: 'Carnes Premium Los Andes', contactName: 'Julián Morales', phone: '310 445 9901', email: 'pedidos@carneslosandes.com', paymentTermsDays: 15, leadTimeDays: 1, category: 'Carnes & Cortes', deliveryDays: ['Lun', 'Mié', 'Vie'], paymentTerms: '15 días neto', address: 'Autopista Sur # 65-10', city: 'Medellín' },
+  { id: 'sup-2', nit: '860.123.998-1', name: 'Lácteos del Valle Boyacense', contactName: 'Martha Suárez', phone: '315 221 4488', email: 'ventas@lacteosboyaca.co', paymentTermsDays: 30, leadTimeDays: 2, category: 'Lácteos & Quesos', deliveryDays: ['Mar', 'Jue'], paymentTerms: '30 días neto', address: 'Zona Industrial Belén', city: 'Medellín' },
+  { id: 'sup-3', nit: '890.900.120-7', name: 'Distribuidora Licores de Antioquia', contactName: 'Felipe Henao', phone: '300 889 1234', email: 'fhenao@licoresantioquia.com', paymentTermsDays: 7, leadTimeDays: 1, category: 'Licores & Bar', deliveryDays: ['Mié', 'Sáb'], paymentTerms: 'Contado / 7 días', address: 'Calle 10 # 43E-12', city: 'Medellín' },
+  { id: 'sup-4', nit: '901.229.870-9', name: 'Agrícola del Oriente SAS', contactName: 'Guillermo Restrepo', phone: '318 777 4432', email: 'agricola@oriente.com.co', paymentTermsDays: 8, leadTimeDays: 1, category: 'Frutas & Verduras', deliveryDays: ['Lun', 'Mié', 'Vie'], paymentTerms: '8 días', address: 'Central Mayorista Bloque 14', city: 'Itagüí' },
+  { id: 'sup-5', nit: '901.882.110-3', name: 'Empaques Biodegradables SAS', contactName: 'Andrea Cardona', phone: '312 900 3311', email: 'contacto@empaqueseco.com', paymentTermsDays: 30, leadTimeDays: 3, category: 'Empaques & Desechables', deliveryDays: ['Jue'], paymentTerms: '30 días', address: 'Carrera 50 # 29-40', city: 'Medellín' },
+  { id: 'sup-6', nit: '900.781.442-8', name: 'Suministros & Aseo Institucional SAS', contactName: 'Rodrigo Gómez', phone: '316 412 8800', email: 'ventas@aseoinstitucional.co', paymentTermsDays: 30, leadTimeDays: 2, category: 'Aseo & Mantenimiento', deliveryDays: ['Mar', 'Vie'], paymentTerms: '30 días neto', address: 'Av. Guayabal # 15-30', city: 'Medellín' },
+  { id: 'sup-7', nit: '800.231.990-2', name: 'Papelería & Tecnología POS Colombia', contactName: 'Camila Torres', phone: '311 556 7722', email: 'pedidos@papeleriapos.com', paymentTermsDays: 15, leadTimeDays: 1, category: 'Papelería & Rollos POS', deliveryDays: ['Lun', 'Jue'], paymentTerms: '15 días', address: 'Cra 46 # 52-20', city: 'Medellín' }
+];
+
+export const INITIAL_OPERATIONAL_SUPPLIES: OperationalSupply[] = [
+  { id: 'ops-1', code: 'OPS-001', name: 'Bombillos LED Cálidos 12W (Salón / Terrazas)', category: 'mantenimiento_iluminacion', currentStock: 12, minimumStock: 4, unit: 'unidad', unitCost: 14500, supplierId: 'sup-6', supplierName: 'Suministros & Aseo Institucional SAS', location: 'Depósito Mantenimiento', lastRestockedAt: '2026-08-20' },
+  { id: 'ops-2', code: 'OPS-002', name: 'Tubos LED Alta Luminosidad Campana Cocina', category: 'mantenimiento_iluminacion', currentStock: 6, minimumStock: 2, unit: 'unidad', unitCost: 28000, supplierId: 'sup-6', supplierName: 'Suministros & Aseo Institucional SAS', location: 'Bodega Central', lastRestockedAt: '2026-08-15' },
+  { id: 'ops-3', code: 'OPS-003', name: 'Rollos Térmicos de Papel 80mm x 70m (Facturación POS)', category: 'papeleria_pos', currentStock: 48, minimumStock: 20, unit: 'rollo', unitCost: 3800, supplierId: 'sup-7', supplierName: 'Papelería & Tecnología POS Colombia', location: 'Cajón Caja 01', lastRestockedAt: '2026-08-26' },
+  { id: 'ops-4', code: 'OPS-004', name: 'Rollos Térmicos 58mm x 50m (Comanderas Cocina)', category: 'papeleria_pos', currentStock: 35, minimumStock: 15, unit: 'rollo', unitCost: 2900, supplierId: 'sup-7', supplierName: 'Papelería & Tecnología POS Colombia', location: 'Módulo Cocina', lastRestockedAt: '2026-08-26' },
+  { id: 'ops-5', code: 'OPS-005', name: 'Desengrasante Alcalino Grado Alimentario (Galón 3.8L)', category: 'aseo_limpieza', currentStock: 5, minimumStock: 2, unit: 'galon', unitCost: 42000, supplierId: 'sup-6', supplierName: 'Suministros & Aseo Institucional SAS', location: 'Cuarto de Aseo', lastRestockedAt: '2026-08-25' },
+  { id: 'ops-6', code: 'OPS-006', name: 'Detergente Clorado Sanitizante Vajillas & Superficies', category: 'aseo_limpieza', currentStock: 8, minimumStock: 3, unit: 'galon', unitCost: 35000, supplierId: 'sup-6', supplierName: 'Suministros & Aseo Institucional SAS', location: 'Cuarto de Aseo', lastRestockedAt: '2026-08-25' },
+  { id: 'ops-7', code: 'OPS-007', name: 'Jabón Líquido Antibacterial Manos / Baños Clientes', category: 'aseo_limpieza', currentStock: 4, minimumStock: 2, unit: 'galon', unitCost: 28000, supplierId: 'sup-6', supplierName: 'Suministros & Aseo Institucional SAS', location: 'Cuarto de Aseo', lastRestockedAt: '2026-08-24' },
+  { id: 'ops-8', code: 'OPS-008', name: 'Papel Higiénico Institucional Jumbo Hoja Doble', category: 'aseo_limpieza', currentStock: 18, minimumStock: 8, unit: 'rollo', unitCost: 9500, supplierId: 'sup-6', supplierName: 'Suministros & Aseo Institucional SAS', location: 'Depósito Baños', lastRestockedAt: '2026-08-22' },
+  { id: 'ops-9', code: 'OPS-009', name: 'Guantes Nitrilo Negro Sin Polvo Talla M (Caja x100)', category: 'seguridad_epp', currentStock: 9, minimumStock: 4, unit: 'caja', unitCost: 34000, supplierId: 'sup-6', supplierName: 'Suministros & Aseo Institucional SAS', location: 'Bodega Cocina', lastRestockedAt: '2026-08-26' },
+  { id: 'ops-10', code: 'OPS-010', name: 'Servilletas de Mesa Bistro Cuadradas (Paquete x500)', category: 'menaje_operativo', currentStock: 24, minimumStock: 10, unit: 'paquete', unitCost: 11000, supplierId: 'sup-5', supplierName: 'Empaques Biodegradables SAS', location: 'Estación de Meseros', lastRestockedAt: '2026-08-27' },
+  { id: 'ops-11', code: 'OPS-011', name: 'Talonarios de Comanda Manual Físico de Respaldo', category: 'papeleria_pos', currentStock: 15, minimumStock: 5, unit: 'unidad', unitCost: 4500, supplierId: 'sup-7', supplierName: 'Papelería & Tecnología POS Colombia', location: 'Caja Principal', lastRestockedAt: '2026-08-10' }
+];
+
+export const INITIAL_PURCHASE_INVOICES: PurchaseInvoice[] = [
+  {
+    id: 'fac-com-01',
+    invoiceNumber: 'FE-88912',
+    supplierId: 'sup-1',
+    supplierName: 'Carnes Premium Los Andes',
+    supplierNit: '900.541.220-4',
+    date: '2026-08-28',
+    dueDate: '2026-09-12',
+    paymentMethod: 'transferencia_bancolombia',
+    paymentStatus: 'paid',
+    items: [
+      {
+        id: 'pi-item-1',
+        supplyType: 'insumo_cocina',
+        supplyId: 'inv-1',
+        name: 'Lomo Fino Angus (Corte)',
+        quantity: 20,
+        unit: 'kg',
+        unitCost: 48000,
+        subtotal: 960000,
+        taxRate: 0,
+        taxAmount: 0,
+        total: 960000
+      },
+      {
+        id: 'pi-item-2',
+        supplyType: 'insumo_cocina',
+        supplyId: 'inv-3',
+        name: 'Punta de Anca Madurada',
+        quantity: 15,
+        unit: 'kg',
+        unitCost: 42000,
+        subtotal: 630000,
+        taxRate: 0,
+        taxAmount: 0,
+        total: 630000
+      }
+    ],
+    subtotal: 1590000,
+    taxTotal: 0,
+    totalAmount: 1590000,
+    notes: 'Despacho semanal carnes refrigeradas con cadena de frío verificada',
+    receivedBy: 'Mateo Gómez (Jefe de Compras)',
+    createdAt: '2026-08-28T09:30:00Z'
+  },
+  {
+    id: 'fac-com-02',
+    invoiceNumber: 'FAC-44120',
+    supplierId: 'sup-6',
+    supplierName: 'Suministros & Aseo Institucional SAS',
+    supplierNit: '900.781.442-8',
+    date: '2026-08-27',
+    dueDate: '2026-09-27',
+    paymentMethod: 'credito_proveedor',
+    paymentStatus: 'pending',
+    items: [
+      {
+        id: 'pi-item-3',
+        supplyType: 'material_operativo',
+        supplyId: 'ops-5',
+        name: 'Desengrasante Alcalino Grado Alimentario (Galón 3.8L)',
+        quantity: 6,
+        unit: 'galon',
+        unitCost: 42000,
+        subtotal: 252000,
+        taxRate: 0.19,
+        taxAmount: 47880,
+        total: 299880
+      },
+      {
+        id: 'pi-item-4',
+        supplyType: 'material_operativo',
+        supplyId: 'ops-1',
+        name: 'Bombillos LED Cálidos 12W (Salón / Terrazas)',
+        quantity: 10,
+        unit: 'unidad',
+        unitCost: 14500,
+        subtotal: 145000,
+        taxRate: 0.19,
+        taxAmount: 27550,
+        total: 172550
+      }
+    ],
+    subtotal: 397000,
+    taxTotal: 75430,
+    totalAmount: 472430,
+    notes: 'Factura crédito 30 días. Aseo y mantenimiento preventivo',
+    receivedBy: 'Mariana Ríos (Administradora)',
+    createdAt: '2026-08-27T11:15:00Z'
+  }
 ];
 
 export const INITIAL_MENU: MenuItem[] = [

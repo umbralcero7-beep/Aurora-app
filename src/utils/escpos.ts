@@ -185,3 +185,242 @@ export async function generateEscPosReceipt(
     qrDataUrl
   };
 }
+
+export interface SalesReportFilterOptions {
+  title?: string;
+  reportType: 'sales_detail' | 'report_x' | 'close_z';
+  cashierName?: string;
+  initialFloat?: number;
+  physicalCash?: number;
+  notes?: string;
+  includeItemBreakdown?: boolean;
+  includeInvoiceList?: boolean;
+}
+
+export function generateEscPosSalesReport(
+  orders: PosOrder[],
+  branch: BranchConfig,
+  paperWidth: '58mm' | '80mm' = '80mm',
+  options: SalesReportFilterOptions = { reportType: 'sales_detail' }
+): EscPosFormattedOutput {
+  const colWidth = paperWidth === '58mm' ? 32 : 48;
+  const lines: string[] = [];
+
+  // Totals calculations
+  const totalGross = orders.reduce((sum, o) => sum + o.total, 0);
+  const totalImpoconsumo = orders.reduce((sum, o) => sum + (o.taxImpoconsumo || 0), 0);
+  const totalIva = orders.reduce((sum, o) => sum + (o.taxIva || 0), 0);
+  const totalTips = orders.reduce((sum, o) => sum + (o.tipAmount || 0), 0);
+  const totalDiscounts = orders.reduce((sum, o) => sum + (o.discountAmount || 0), 0);
+  const totalNet = totalGross - totalImpoconsumo - totalIva - totalTips;
+
+  // Payments calculations
+  const cashOrders = orders.filter(o => o.paymentMethod === 'efectivo');
+  const cardOrders = orders.filter(o => o.paymentMethod === 'datafono');
+  const transferOrders = orders.filter(o => o.paymentMethod === 'transferencia_bancolombia' || o.paymentMethod === 'nequi' || o.paymentMethod === 'daviplata');
+
+  const totalCash = cashOrders.reduce((sum, o) => sum + o.total, 0);
+  const totalCards = cardOrders.reduce((sum, o) => sum + o.total, 0);
+  const totalTransfers = transferOrders.reduce((sum, o) => sum + o.total, 0);
+
+  // Channels
+  const dineInOrders = orders.filter(o => o.orderType === 'dine_in');
+  const takeawayOrders = orders.filter(o => o.orderType === 'takeout');
+  const deliveryOrders = orders.filter(o => o.orderType === 'delivery');
+
+  // Item consolidation
+  const itemMap = new Map<string, { name: string; quantity: number; total: number; unitPrice: number }>();
+  orders.forEach(o => {
+    o.items.forEach(it => {
+      const key = it.menuItemId || it.name;
+      const existing = itemMap.get(key);
+      if (existing) {
+        existing.quantity += it.quantity;
+        existing.total += it.unitPrice * it.quantity;
+      } else {
+        itemMap.set(key, {
+          name: it.name,
+          quantity: it.quantity,
+          total: it.unitPrice * it.quantity,
+          unitPrice: it.unitPrice
+        });
+      }
+    });
+  });
+  const consolidatedItems = Array.from(itemMap.values()).sort((a, b) => b.total - a.total);
+
+  // Consecutive numbers
+  const invoiceNumbers = orders
+    .map(o => o.dianInvoiceNumber || o.orderNumber)
+    .filter(Boolean);
+  const firstDoc = invoiceNumbers[0] || `${branch.dianResolution.prefix}0001`;
+  const lastDoc = invoiceNumbers[invoiceNumbers.length - 1] || `${branch.dianResolution.prefix}${branch.dianResolution.currentNumber}`;
+
+  // 1. HEADER
+  lines.push(centerText(branch.commercialName.toUpperCase(), colWidth));
+  lines.push(centerText(`NIT: ${branch.nit}-${branch.dv}`, colWidth));
+  lines.push(centerText(branch.address, colWidth));
+  lines.push(centerText(`TEL: ${branch.phone} - ${branch.city}`, colWidth));
+  lines.push(divider(colWidth, '='));
+
+  // 2. REPORT TITLE
+  let title = options.title;
+  if (!title) {
+    if (options.reportType === 'report_x') title = 'REPORTE X - ARQUEO PARCIAL';
+    else if (options.reportType === 'close_z') title = 'CIERRE Z - FISCAL DIARIO';
+    else title = 'DETALLADO DE VENTAS POS';
+  }
+  lines.push(centerText(title, colWidth));
+  lines.push(centerText('SISTEMA POS GASTRONOMICO', colWidth));
+  lines.push(divider(colWidth, '-'));
+
+  // 3. METADATA
+  const now = new Date();
+  lines.push(padLine(`FECHA: ${now.toLocaleDateString('es-CO')}`, `HORA: ${now.toLocaleTimeString('es-CO')}`, colWidth));
+  lines.push(padLine(`SUCURSAL: ${branch.name}`, `CAJA: CAJA-01`, colWidth));
+  lines.push(padLine(`CAJERO: ${options.cashierName || 'VALENTINA RIOS'}`, `TURNO: DIA`, colWidth));
+  lines.push(padLine(`RANGO DOCS:`, `${firstDoc} - ${lastDoc}`, colWidth));
+  lines.push(padLine(`TRANSACCIONES:`, `${orders.length} TICKETS`, colWidth));
+  lines.push(divider(colWidth, '='));
+
+  // 4. FINANCIAL SUMMARY
+  lines.push(centerText('--- RESUMEN FINANCIERO ---', colWidth));
+  lines.push(padLine('BASE GRAVABLE (NETO):', formatCurrencyCOP(totalNet), colWidth));
+  lines.push(padLine('IMPOCONSU (8% DIAN):', formatCurrencyCOP(totalImpoconsumo), colWidth));
+  if (totalIva > 0) {
+    lines.push(padLine('IVA (19% DIAN):', formatCurrencyCOP(totalIva), colWidth));
+  }
+  if (totalDiscounts > 0) {
+    lines.push(padLine('DESCUENTOS (-):', `-${formatCurrencyCOP(totalDiscounts)}`, colWidth));
+  }
+  lines.push(padLine('PROPINA VOLUNTARIA (10%):', formatCurrencyCOP(totalTips), colWidth));
+  lines.push(divider(colWidth, '-'));
+  lines.push(padLine('TOTAL VENTAS BRUTAS:', formatCurrencyCOP(totalGross), colWidth));
+  lines.push(divider(colWidth, '='));
+
+  // 5. PAYMENT METHODS BREAKDOWN
+  lines.push(centerText('--- MEDIOS DE PAGO & RECAUDO ---', colWidth));
+  lines.push(padLine(`EFECTIVO (${cashOrders.length}):`, formatCurrencyCOP(totalCash), colWidth));
+  lines.push(padLine(`DATAFONOS/TARJ (${cardOrders.length}):`, formatCurrencyCOP(totalCards), colWidth));
+  lines.push(padLine(`TRANSF/QR (${transferOrders.length}):`, formatCurrencyCOP(totalTransfers), colWidth));
+  lines.push(divider(colWidth, '-'));
+  lines.push(padLine('TOTAL RECAUDADO:', formatCurrencyCOP(totalCash + totalCards + totalTransfers), colWidth));
+  lines.push(divider(colWidth, '='));
+
+  // 6. CHANNELS BREAKDOWN
+  lines.push(centerText('--- CANALES DE VENTA ---', colWidth));
+  lines.push(padLine(`SALON/MESAS (${dineInOrders.length}):`, formatCurrencyCOP(dineInOrders.reduce((s, o) => s + o.total, 0)), colWidth));
+  lines.push(padLine(`LLEVAR/MOSTRADOR (${takeawayOrders.length}):`, formatCurrencyCOP(takeawayOrders.reduce((s, o) => s + o.total, 0)), colWidth));
+  lines.push(padLine(`DOMICILIOS (${deliveryOrders.length}):`, formatCurrencyCOP(deliveryOrders.reduce((s, o) => s + o.total, 0)), colWidth));
+  lines.push(divider(colWidth, '='));
+
+  // 7. CASH COUNT / ARQUEO (If Report X or Close Z)
+  if (options.initialFloat !== undefined || options.physicalCash !== undefined) {
+    const float = options.initialFloat || 0;
+    const physical = options.physicalCash || 0;
+    const expected = float + totalCash;
+    const difference = physical - expected;
+
+    lines.push(centerText('--- ARQUEO FISICO DE CAJA ---', colWidth));
+    lines.push(padLine('BASE INICIAL DE CAJA:', formatCurrencyCOP(float), colWidth));
+    lines.push(padLine('(+) VENTAS EFECTIVO:', formatCurrencyCOP(totalCash), colWidth));
+    lines.push(padLine('(=) EFECTIVO ESPERADO:', formatCurrencyCOP(expected), colWidth));
+    lines.push(padLine('EFECTIVO CONTADO:', formatCurrencyCOP(physical), colWidth));
+    lines.push(divider(colWidth, '-'));
+    const diffLabel = difference === 0 ? 'DIFERENCIA: CUADRADA ($0)' : difference > 0 ? `SOBRANTE (+): ${formatCurrencyCOP(difference)}` : `FALTANTE (-): ${formatCurrencyCOP(difference)}`;
+    lines.push(centerText(diffLabel, colWidth));
+    lines.push(divider(colWidth, '='));
+  }
+
+  // 8. ITEMIZED SALES BREAKDOWN (Consolidated Products)
+  if (options.includeItemBreakdown !== false && consolidatedItems.length > 0) {
+    lines.push(centerText('--- DETALLADO DE PRODUCTOS ---', colWidth));
+    if (paperWidth === '58mm') {
+      lines.push(padLine('CANT DESCRIPCION', 'VALOR', colWidth));
+    } else {
+      lines.push(padLine('CANT  DESCRIPCION', 'TOTAL', colWidth));
+    }
+    lines.push(divider(colWidth, '-'));
+
+    for (const item of consolidatedItems) {
+      const qtyStr = `${item.quantity}x`.padEnd(5);
+      const totalStr = formatCurrencyCOP(item.total);
+      const maxDescLen = colWidth - qtyStr.length - totalStr.length - 1;
+      const descStr = item.name.length > maxDescLen ? item.name.substring(0, maxDescLen) : item.name;
+      lines.push(padLine(`${qtyStr}${descStr}`, totalStr, colWidth));
+    }
+    lines.push(divider(colWidth, '='));
+  }
+
+  // 9. INVOICE / TICKET LIST
+  if (options.includeInvoiceList && orders.length > 0) {
+    lines.push(centerText('--- LISTA DE COMPROBANTES ---', colWidth));
+    if (paperWidth === '58mm') {
+      lines.push(padLine('DOC/HORA', 'TOTAL', colWidth));
+    } else {
+      lines.push(padLine('COMPROBANTE / CANAL / HORA', 'TOTAL', colWidth));
+    }
+    lines.push(divider(colWidth, '-'));
+
+    for (const ord of orders) {
+      const doc = ord.dianInvoiceNumber || ord.orderNumber;
+      const time = new Date(ord.createdAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+      const channel = ord.tableName ? ord.tableName : ord.orderType === 'delivery' ? 'DOM' : 'POS';
+      const tot = formatCurrencyCOP(ord.total);
+
+      if (paperWidth === '58mm') {
+        lines.push(padLine(`${doc} ${time}`, tot, colWidth));
+        lines.push(`  [${channel}] ${ord.paymentMethod}`);
+      } else {
+        lines.push(padLine(`${doc} [${channel}] ${time} (${ord.paymentMethod})`, tot, colWidth));
+      }
+    }
+    lines.push(divider(colWidth, '='));
+  }
+
+  // 10. NOTES & AUDIT
+  if (options.notes) {
+    lines.push('OBSERVACIONES:');
+    lines.push(options.notes);
+    lines.push(divider(colWidth, '-'));
+  }
+
+  // 11. SIGNATURES
+  lines.push('');
+  lines.push('');
+  lines.push(centerText('_____________________________', colWidth));
+  lines.push(centerText('FIRMA DEL CAJERO / RESPONSABLE', colWidth));
+  lines.push('');
+  lines.push(centerText('_____________________________', colWidth));
+  lines.push(centerText('FIRMA DEL AUDITOR / GERENTE', colWidth));
+  lines.push('');
+  lines.push(divider(colWidth, '='));
+
+  // 12. SOFTWARE FOOTER
+  lines.push(centerText('AURORA OS v4.2 PRO - GASTRONOMIA', colWidth));
+  lines.push(centerText('SOPORTE FISCAL DIAN Y FACTURACION', colWidth));
+  lines.push(centerText('www.aurora-os.co', colWidth));
+  lines.push(centerText('*** FIN DEL REPORTE ***', colWidth));
+
+  const rawText = lines.join('\n');
+
+  const hexBytesPreview = [
+    '1B 40', // ESC @
+    '1B 61 01', // Center
+    '1B 45 01', // Bold on
+    '41 55 52 4F 52 41 20 4F 53', // AURORA OS
+    '0A',
+    '1B 45 00', // Bold off
+    '1B 61 00', // Left
+    '1D 56 42 00' // Cut
+  ].join(' ');
+
+  return {
+    widthMm: paperWidth,
+    columnWidth: colWidth,
+    lines,
+    rawText,
+    hexBytesPreview
+  };
+}
+

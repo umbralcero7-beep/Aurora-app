@@ -212,7 +212,7 @@ export const WaiterOrdersModule: React.FC = () => {
               <select
                 value={selectedTable.id}
                 onChange={(e) => setSelectedTableId(e.target.value)}
-                className="bg-transparent font-extrabold text-xs text-[#0E4D82] focus:outline-hidden cursor-pointer truncate min-w-0 max-w-[130px] sm:max-w-[190px] block"
+                className="bg-transparent font-extrabold text-xs text-[#0E4D82] focus:outline-hidden cursor-pointer max-w-[140px] sm:max-w-[200px] truncate block min-w-0"
                 title={`${selectedTable.name} (${selectedTable.zone.replace('_', ' ')})`}
               >
                 {tables.map(t => (
@@ -239,7 +239,7 @@ export const WaiterOrdersModule: React.FC = () => {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
                 <span 
-                  className="font-['Outfit'] font-black text-sm text-[#0E4D82] truncate max-w-[180px] sm:max-w-xs block"
+                  className="font-['Outfit'] font-black text-sm text-[#0E4D82] max-w-[140px] sm:max-w-[200px] truncate block"
                   title={`${selectedTable.name} (${selectedTable.zone.replace('_', ' ').toUpperCase()})`}
                 >
                   {selectedTable.name} ({selectedTable.zone.replace('_', ' ').toUpperCase()})
@@ -561,12 +561,12 @@ export const WaiterOrdersModule: React.FC = () => {
             <Utensils className="w-5 h-5 text-[#D9784D] shrink-0" />
             <div className="min-w-0 flex-1">
               <h3 
-                className="font-['Outfit'] font-bold text-sm truncate max-w-[180px] sm:max-w-[200px]" 
+                className="font-['Outfit'] font-bold text-sm max-w-[140px] sm:max-w-[200px] truncate block" 
                 title={`Comanda: ${selectedTable.name}`}
               >
                 Comanda: {selectedTable.name}
               </h3>
-              <p className="text-[10px] text-[#EBE6D8]/80 truncate">{selectedTable.zone.replace('_', ' ')}</p>
+              <p className="text-[10px] text-[#EBE6D8]/80 max-w-[140px] sm:max-w-[200px] truncate block">{selectedTable.zone.replace('_', ' ')}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">

@@ -18,7 +18,8 @@ export const BottomNav: React.FC = () => {
     parkedOrders,
     inventory,
     toggleMobileMenu,
-    isMobileMenuOpen
+    isMobileMenuOpen,
+    isModuleAllowed
   } = useAurora();
 
   const activeKdsCount = kdsItems.filter(k => k.item.status !== 'served').length;
@@ -26,7 +27,7 @@ export const BottomNav: React.FC = () => {
   const lowStockCount = inventory.filter(i => i.currentStock <= i.minimumStock).length;
   const otherAlertsCount = parkedOrders.length + lowStockCount;
 
-  const quickNavItems = [
+  const rawNavItems = [
     {
       id: 'pos' as const,
       label: 'POS',
@@ -56,6 +57,8 @@ export const BottomNav: React.FC = () => {
       onClick: () => setActiveModule('deliveries')
     }
   ];
+
+  const quickNavItems = rawNavItems.filter(item => isModuleAllowed(item.id));
 
   return (
     <nav
