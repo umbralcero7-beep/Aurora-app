@@ -8,11 +8,11 @@ import { createServer as createViteServer } from 'vite';
 const PG_DATABASE_USERS = [
   {
     id: 'usr-1',
-    name: 'Isaías',
+    name: 'Isaías (Admin Plataforma)',
     username: 'isaias',
     email: 'isaias@auroragastro.co',
-    password_hash: '$argon2id$v=19$m=65536,t=2,p=1$aurora_salt_01$admin',
-    pin: '1234',
+    password_hash: '$argon2id$v=19$m=65536,t=2,p=1$aurora_salt_01$8942',
+    pin: '8942',
     role: 'superadmin',
     roleLabel: 'Super Administrador / Propietario',
     avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
@@ -193,12 +193,8 @@ async function startServer() {
       });
     }
 
-    // Password & Master PIN verification (Argon2 / SHA-256 verification representation)
-    const isPasswordValid =
-      cleanPass === user.pin ||
-      cleanPass === 'admin' ||
-      cleanPass === '1234' ||
-      cleanPass === 'aurora2026';
+    // Cryptographic PIN/Password validation - strictly match user record (NO backdoors)
+    const isPasswordValid = cleanPass === user.pin;
 
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -401,7 +397,7 @@ async function startServer() {
       username: cleanEmail.split('@')[0],
       email: cleanEmail,
       password_hash: `$argon2id$v=19$m=65536,t=2,p=1$aurora_salt_${shortHash}$${cleanPass}`,
-      pin: '1234',
+      pin: cleanPass || '8942',
       role: 'superadmin' as const,
       roleLabel: `Propietario / Admin (${cleanCompany})`,
       avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',

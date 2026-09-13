@@ -17,9 +17,9 @@ import { sounds } from '../../utils/audio';
 export const LoginScreen: React.FC = () => {
   const { loginWithCredentials, quickLogin, users } = useAurora();
 
-  // Minimalist Login Form State: Strictly Email & Password
-  const [email, setEmail] = useState<string>('isaias@auroragastro.co');
-  const [password, setPassword] = useState<string>('1234');
+  // Minimalist Login Form State: Strictly Email & Password (Empty by default, no hardcoded PIN 1234)
+  const [email, setEmail] = useState<string>('mariana.gerencia@auroragastro.co');
+  const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [authError, setAuthError] = useState<{ message: string; code?: string } | null>(null);
@@ -182,30 +182,34 @@ export const LoginScreen: React.FC = () => {
             </p>
           </div>
 
-          {/* Quick Demo Credentials for Fast Testing */}
+          {/* Controlled Demo Credentials for Testing (Operational Roles Only, SuperAdmin excluded) */}
           <div className="pt-1">
-            <div className="text-[11px] text-slate-500 font-medium mb-1.5 text-center">
-              Acceso rápido para demostración (1-Click):
+            <div className="text-[11px] text-slate-400 font-medium mb-1.5 text-center flex items-center justify-center gap-1.5">
+              <span>Cargar credenciales de demostración operativa:</span>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              {users.slice(0, 4).map(u => (
+              {users.filter(u => u.role !== 'superadmin').slice(0, 4).map(u => (
                 <button
                   key={u.id}
                   type="button"
                   onClick={() => {
+                    sounds.playBeep(800, 0.04);
                     setEmail(u.email);
                     setPassword(u.pin);
-                    quickLogin(u);
+                    setAuthError(null);
                   }}
-                  className="p-2 rounded-xl bg-slate-950/60 hover:bg-slate-800 border border-slate-800/60 text-left transition-colors flex items-center gap-2"
+                  className="p-2 rounded-xl bg-slate-950/60 hover:bg-slate-800 border border-slate-800/60 text-left transition-colors flex items-center gap-2 group"
                 >
-                  <img src={u.avatar} alt={u.name} className="w-6 h-6 rounded-full object-cover" />
-                  <div className="truncate">
-                    <div className="text-xs font-bold text-slate-200 truncate">{u.name}</div>
-                    <div className="text-[10px] text-amber-400/80 truncate capitalize">{u.role}</div>
+                  <img src={u.avatar} alt={u.name} className="w-6 h-6 rounded-full object-cover shrink-0" />
+                  <div className="truncate flex-1 min-w-0">
+                    <div className="text-xs font-bold text-slate-200 truncate group-hover:text-amber-400 transition-colors">{u.name}</div>
+                    <div className="text-[10px] text-slate-400 truncate capitalize">{u.roleLabel.split('&')[0]}</div>
                   </div>
                 </button>
               ))}
+            </div>
+            <div className="mt-2 text-center text-[10px] text-slate-500">
+              Módulo SuperAdmin protegido por protocolo de elevación y 2FA.
             </div>
           </div>
         </div>

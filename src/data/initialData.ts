@@ -19,7 +19,9 @@ import {
   PosOrder,
   DeliveryOrder,
   ZReportClose,
-  User
+  User,
+  SecurityPolicyConfig,
+  EmailReportsConfig
 } from '../types';
 
 export const INITIAL_BRANCH_CONFIG: BranchConfig = {
@@ -60,7 +62,8 @@ export const INITIAL_BRANCH_CONFIG: BranchConfig = {
     'drivers',
     'waiter_shifts',
     'ai_copilot',
-    'superadmin'
+    'superadmin',
+    'admin_settings'
   ]
 };
 
@@ -134,7 +137,7 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
 export const INITIAL_SUPPLIERS: Supplier[] = [
   { id: 'sup-1', nit: '900.541.220-4', name: 'Carnes Premium Los Andes', contactName: 'Julián Morales', phone: '310 445 9901', email: 'pedidos@carneslosandes.com', paymentTermsDays: 15, leadTimeDays: 1, category: 'Carnes & Cortes', deliveryDays: ['Lun', 'Mié', 'Vie'], paymentTerms: '15 días neto', address: 'Autopista Sur # 65-10', city: 'Medellín' },
   { id: 'sup-2', nit: '860.123.998-1', name: 'Lácteos del Valle Boyacense', contactName: 'Martha Suárez', phone: '315 221 4488', email: 'ventas@lacteosboyaca.co', paymentTermsDays: 30, leadTimeDays: 2, category: 'Lácteos & Quesos', deliveryDays: ['Mar', 'Jue'], paymentTerms: '30 días neto', address: 'Zona Industrial Belén', city: 'Medellín' },
-  { id: 'sup-3', nit: '890.900.120-7', name: 'Distribuidora Licores de Antioquia', contactName: 'Felipe Henao', phone: '300 889 1234', email: 'fhenao@licoresantioquia.com', paymentTermsDays: 7, leadTimeDays: 1, category: 'Licores & Bar', deliveryDays: ['Mié', 'Sáb'], paymentTerms: 'Contado / 7 días', address: 'Calle 10 # 43E-12', city: 'Medellín' },
+  { id: 'sup-3', nit: '890.900.120-7', name: 'Distribuidora Licores de Antioquia', contactName: 'Felipe Henao', phone: '300 555 0124', email: 'fhenao@licoresantioquia.com', paymentTermsDays: 7, leadTimeDays: 1, category: 'Licores & Bar', deliveryDays: ['Mié', 'Sáb'], paymentTerms: 'Contado / 7 días', address: 'Calle 10 # 43E-12', city: 'Medellín' },
   { id: 'sup-4', nit: '901.229.870-9', name: 'Agrícola del Oriente SAS', contactName: 'Guillermo Restrepo', phone: '318 777 4432', email: 'agricola@oriente.com.co', paymentTermsDays: 8, leadTimeDays: 1, category: 'Frutas & Verduras', deliveryDays: ['Lun', 'Mié', 'Vie'], paymentTerms: '8 días', address: 'Central Mayorista Bloque 14', city: 'Itagüí' },
   { id: 'sup-5', nit: '901.882.110-3', name: 'Empaques Biodegradables SAS', contactName: 'Andrea Cardona', phone: '312 900 3311', email: 'contacto@empaqueseco.com', paymentTermsDays: 30, leadTimeDays: 3, category: 'Empaques & Desechables', deliveryDays: ['Jue'], paymentTerms: '30 días', address: 'Carrera 50 # 29-40', city: 'Medellín' },
   { id: 'sup-6', nit: '900.781.442-8', name: 'Suministros & Aseo Institucional SAS', contactName: 'Rodrigo Gómez', phone: '316 412 8800', email: 'ventas@aseoinstitucional.co', paymentTermsDays: 30, leadTimeDays: 2, category: 'Aseo & Mantenimiento', deliveryDays: ['Mar', 'Vie'], paymentTerms: '30 días neto', address: 'Av. Guayabal # 15-30', city: 'Medellín' },
@@ -458,8 +461,8 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     totalSpent: 1240000,
     defaultAddressId: 'addr-1-1',
     addresses: [
-      { id: 'addr-1-1', alias: 'Apto Poblado (Casa)', address: 'Cl. 10 # 32 - 45, Edificio Mirador', neighborhood: 'El Poblado', city: 'Medellín', referenceNotes: 'Torre 2, Apto 804. Timbre 804.' },
-      { id: 'addr-1-2', alias: 'Oficina WeWork', address: 'Cra 42 # 5 Sur - 145', neighborhood: 'Milla de Oro', city: 'Medellín', referenceNotes: 'Piso 6, Recepción Tech' }
+      { id: 'addr-1-1', alias: 'Casa Centro', address: 'Calle 6 # 3-132', neighborhood: 'Centro', city: 'Villeta', referenceNotes: 'Frente al Parque Principal. Casa blanca.' },
+      { id: 'addr-1-2', alias: 'Sede San Cayetano', address: 'Carrera 4 # 8-45', neighborhood: 'Barrio San Cayetano', city: 'Villeta', referenceNotes: 'Cerca a la cancha múltiple' }
     ]
   },
   {
@@ -473,8 +476,8 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     totalSpent: 2850000,
     defaultAddressId: 'addr-2-1',
     addresses: [
-      { id: 'addr-2-1', alias: 'Sede Principal', address: 'Cra 43A # 1 - 50, San Fernando Plaza', neighborhood: 'El Poblado', city: 'Medellín', referenceNotes: 'Torre 3, Oficina 1102' },
-      { id: 'addr-2-2', alias: 'Bodega Guayabal', address: 'Cl. 25 # 52 - 110', neighborhood: 'Guayabal', city: 'Medellín', referenceNotes: 'Portón Gris con franja azul' }
+      { id: 'addr-2-1', alias: 'Sede Principal Villeta', address: 'Calle 5 # 4-20', neighborhood: 'Centro', city: 'Villeta', referenceNotes: 'Piso 2, Edificio La Casona' },
+      { id: 'addr-2-2', alias: 'Bodega San Cayetano', address: 'Carrera 6 # 9-12', neighborhood: 'Barrio San Cayetano', city: 'Villeta', referenceNotes: 'Portón Gris con franja azul' }
     ]
   },
   {
@@ -488,7 +491,7 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     totalSpent: 420000,
     defaultAddressId: 'addr-3-1',
     addresses: [
-      { id: 'addr-3-1', alias: 'Casa Envigado', address: 'Cl. 37 Sur # 27A - 12', neighborhood: 'Jardines', city: 'Envigado', referenceNotes: 'Casa esquinera blanca' }
+      { id: 'addr-3-1', alias: 'Casa Barrio San Cayetano', address: 'Calle 7 # 2-30', neighborhood: 'Barrio San Cayetano', city: 'Villeta', referenceNotes: 'Casa esquinera blanca' }
     ]
   }
 ];
@@ -861,11 +864,11 @@ export const INITIAL_DELIVERIES: DeliveryOrder[] = [
     customerPhone: '314 559 8812',
     deliveryAddress: {
       id: 'addr-1-1',
-      alias: 'Apto Poblado (Casa)',
-      address: 'Cl. 10 # 32 - 45, Edificio Mirador',
-      neighborhood: 'El Poblado',
-      city: 'Medellín',
-      referenceNotes: 'Torre 2, Apto 804. Timbre 804.'
+      alias: 'Casa Centro',
+      address: 'Calle 6 # 3-132',
+      neighborhood: 'Centro',
+      city: 'Villeta',
+      referenceNotes: 'Frente al Parque Principal. Casa blanca.'
     },
     items: [
       { id: 'doi-1', menuItemId: 'm5', name: 'Costillas San Luis BBQ de Guayaba', unitPrice: 56000, quantity: 1, taxRate: 0.08, station: 'parrilla', status: 'ready', addedAt: '20:10' },
@@ -895,10 +898,10 @@ export const INITIAL_DELIVERIES: DeliveryOrder[] = [
     customerPhone: '311 340 1289',
     deliveryAddress: {
       id: 'addr-3-1',
-      alias: 'Casa Envigado',
-      address: 'Cl. 37 Sur # 27A - 12',
-      neighborhood: 'Jardines',
-      city: 'Envigado',
+      alias: 'Casa Barrio San Cayetano',
+      address: 'Calle 7 # 2-30',
+      neighborhood: 'Barrio San Cayetano',
+      city: 'Villeta',
       referenceNotes: 'Casa esquinera blanca'
     },
     items: [
@@ -924,16 +927,20 @@ export const INITIAL_DELIVERIES: DeliveryOrder[] = [
 export const INITIAL_USERS: User[] = [
   {
     id: 'usr-1',
-    name: 'Isaías',
+    name: 'Isaías (Admin Plataforma)',
     username: 'isaias',
     email: 'isaias@auroragastro.co',
     role: 'superadmin',
     roleLabel: 'Super Administrador / Propietario',
-    pin: '1234',
+    pin: '8942',
     avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
     branchId: 'branch-med-01',
     phone: '+57 314 892 4410',
     badgeCode: 'AUR-001',
+    twoFactorEnabled: true,
+    twoFactorMethod: 'totp',
+    status: 'active',
+    allowedIps: ['192.168.1.100', '190.27.112.54'],
     permissions: [
       'pos',
       'reports_z',
@@ -946,7 +953,39 @@ export const INITIAL_USERS: User[] = [
       'drivers',
       'waiter_shifts',
       'ai_copilot',
-      'superadmin'
+      'superadmin',
+      'admin_settings'
+    ]
+  },
+  {
+    id: 'usr-admin-1',
+    name: 'Mariana Valencia',
+    username: 'admin',
+    email: 'mariana.gerencia@auroragastro.co',
+    role: 'admin',
+    roleLabel: 'Administradora de Sede & Control',
+    pin: '4321',
+    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
+    branchId: 'branch-med-01',
+    phone: '+57 311 982 7701',
+    badgeCode: 'AUR-000',
+    twoFactorEnabled: true,
+    twoFactorMethod: 'totp',
+    status: 'active',
+    allowedIps: ['192.168.1.100', '192.168.1.101'],
+    permissions: [
+      'pos',
+      'reports_z',
+      'expenses',
+      'inventory',
+      'finance',
+      'waiter_orders',
+      'kds',
+      'deliveries',
+      'drivers',
+      'waiter_shifts',
+      'ai_copilot',
+      'admin_settings'
     ]
   },
   {
@@ -961,6 +1000,8 @@ export const INITIAL_USERS: User[] = [
     branchId: 'branch-med-01',
     phone: '+57 301 445 8921',
     badgeCode: 'AUR-002',
+    twoFactorEnabled: false,
+    status: 'active',
     permissions: ['pos', 'reports_z', 'expenses', 'finance', 'waiter_orders', 'ai_copilot']
   },
   {
@@ -975,6 +1016,8 @@ export const INITIAL_USERS: User[] = [
     branchId: 'branch-med-01',
     phone: '+57 320 891 2234',
     badgeCode: 'AUR-003',
+    twoFactorEnabled: false,
+    status: 'active',
     permissions: ['waiter_orders', 'waiter_shifts', 'pos']
   },
   {
@@ -989,6 +1032,8 @@ export const INITIAL_USERS: User[] = [
     branchId: 'branch-med-01',
     phone: '+57 318 667 9901',
     badgeCode: 'AUR-004',
+    twoFactorEnabled: false,
+    status: 'active',
     permissions: ['kds', 'inventory']
   },
   {
@@ -1003,6 +1048,137 @@ export const INITIAL_USERS: User[] = [
     branchId: 'branch-med-01',
     phone: '+57 312 334 5511',
     badgeCode: 'AUR-005',
+    twoFactorEnabled: false,
+    status: 'active',
     permissions: ['deliveries', 'drivers']
   }
 ];
+
+export const INITIAL_SECURITY_CONFIG: SecurityPolicyConfig = {
+  whitelistEnabled: true,
+  whitelistMode: 'strict_block',
+  currentWifiSsid: 'Aurora_GastroLab_Corp_5G',
+  currentPublicIp: '181.129.45.21',
+  require2FaForAdmins: true,
+  adminSessionTimeoutMinutes: 30,
+  whitelistRules: [
+    {
+      id: 'wl-1',
+      type: 'wifi_ssid',
+      label: 'Wi-Fi Salón & Barra Principal',
+      value: 'Aurora_GastroLab_Corp_5G',
+      description: 'Red Wi-Fi WPA3 corporativa con VLAN aislada para comandas',
+      isActive: true,
+      addedAt: '2026-01-10'
+    },
+    {
+      id: 'wl-2',
+      type: 'wifi_ssid',
+      label: 'Wi-Fi Cocina & Producción KDS',
+      value: 'Aurora_Kitchen_KDS_Mesh',
+      description: 'Red Wi-Fi 5GHz de baja latencia exclusiva para pantallas KDS',
+      isActive: true,
+      addedAt: '2026-01-10'
+    },
+    {
+      id: 'wl-3',
+      type: 'ip_address',
+      label: 'Subred Local Restaurante (DHCP)',
+      value: '192.168.1.0/24',
+      description: 'Rango de direcciones IP locales autorizadas para el punto de venta',
+      isActive: true,
+      addedAt: '2026-01-15'
+    },
+    {
+      id: 'wl-4',
+      type: 'ip_address',
+      label: 'IP Estática Despacho Contable',
+      value: '190.27.112.54',
+      description: 'IP pública fija autorizada para el contador y revisor fiscal',
+      isActive: true,
+      addedAt: '2026-02-01'
+    },
+    {
+      id: 'wl-5',
+      type: 'device_id',
+      label: 'Terminal Táctil Sunmi T2 (Caja)',
+      value: 'SUNMI-T2-COL-MED-01',
+      description: 'Hardware POS fijo con gaveta electrónica integrada',
+      isActive: true,
+      addedAt: '2026-01-12'
+    },
+    {
+      id: 'wl-6',
+      type: 'device_id',
+      label: 'iPad Pro M2 Barra (Barman)',
+      value: 'APPLE-IPAD-BAR-09A',
+      description: 'Dispositivo móvil autorizado para Barman y coctelería',
+      isActive: true,
+      addedAt: '2026-02-14'
+    }
+  ]
+};
+
+export const INITIAL_EMAIL_REPORTS_CONFIG: EmailReportsConfig = {
+  recipients: [
+    {
+      id: 'rec-1',
+      name: 'Carlos Duque (Dueño / Gerente General)',
+      email: 'gerencia@auroragastro.co',
+      role: 'owner',
+      isActive: true,
+      receiveDailyZ: true,
+      receiveCashAudits: true,
+      receiveWeeklyReport: true,
+      receiveMonthlyTax: true,
+      receiveLowStockAlert: true,
+      receiveCancellationAlert: true
+    },
+    {
+      id: 'rec-2',
+      name: 'Dra. Claudia Meza (Contadora & Revisoría)',
+      email: 'contador.fiscal@grupogastronomico.co',
+      role: 'accountant',
+      isActive: true,
+      receiveDailyZ: true,
+      receiveCashAudits: true,
+      receiveWeeklyReport: false,
+      receiveMonthlyTax: true,
+      receiveLowStockAlert: false,
+      receiveCancellationAlert: true
+    },
+    {
+      id: 'rec-3',
+      name: 'Mariana Valencia (Administradora de Turno)',
+      email: 'mariana.gerencia@auroragastro.co',
+      role: 'manager',
+      isActive: true,
+      receiveDailyZ: true,
+      receiveCashAudits: true,
+      receiveWeeklyReport: true,
+      receiveMonthlyTax: false,
+      receiveLowStockAlert: true,
+      receiveCancellationAlert: true
+    }
+  ],
+  schedule: {
+    sendDailyZReport: true,
+    sendCashDrawerAudits: true,
+    sendWeeklySummary: true,
+    weeklyDay: 'lunes',
+    sendMonthlyTaxReport: true
+  },
+  alerts: {
+    notifyLowStock: true,
+    notifyOrderCancellations: true,
+    minOrderCancellationAmountAlert: 30000,
+    notifyDiscountSurges: true
+  },
+  smtpServer: {
+    provider: 'Aurora Enterprise SMTP Relay (SendGrid / AWS SES)',
+    senderEmail: 'notificaciones-fiscales@auroragastro.co',
+    status: 'connected',
+    lastTestedAt: '2026-09-02 10:14:00'
+  }
+};
+

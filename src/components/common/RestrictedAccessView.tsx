@@ -18,7 +18,8 @@ import {
   Sparkles,
   ShieldCheck,
   UserCheck,
-  RotateCcw
+  RotateCcw,
+  Sliders
 } from 'lucide-react';
 
 const MODULE_DEFINITIONS: Record<
@@ -95,7 +96,13 @@ const MODULE_DEFINITIONS: Record<
     label: 'SuperAdmin SaaS & Rust',
     shortLabel: 'SuperAdmin',
     icon: ShieldCheck,
-    description: 'Configuración multi-sucursal, hardware térmico y personal (RBAC)'
+    description: 'Configuración multi-sucursal, hardware térmico y licencias'
+  },
+  admin_settings: {
+    label: 'Panel de Administración & Configuración Global',
+    shortLabel: 'Admin Global',
+    icon: Sliders,
+    description: 'Gestión de usuarios y seguridad, insumos y carta fiscal, y reportes automáticos'
   }
 };
 

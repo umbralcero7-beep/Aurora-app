@@ -15,7 +15,8 @@ export type ModuleType =
   | 'drivers'
   | 'waiter_shifts'
   | 'ai_copilot'
-  | 'superadmin';
+  | 'superadmin'
+  | 'admin_settings';
 
 export type UserRole =
   | 'superadmin'
@@ -38,6 +39,11 @@ export interface User {
   permissions: ModuleType[];
   phone?: string;
   badgeCode?: string;
+  twoFactorEnabled?: boolean;
+  twoFactorMethod?: 'totp' | 'sms' | 'email';
+  twoFactorSecret?: string;
+  allowedIps?: string[];
+  status?: 'active' | 'inactive';
 }
 
 export type TableStatus = 'available' | 'occupied' | 'billing' | 'reserved';
@@ -199,15 +205,32 @@ export interface DianResolution {
   environment: 'habilitacion' | 'produccion';
 }
 
+export type BaseUnitMeasure =
+  | 'g'
+  | 'kg'
+  | 'ml'
+  | 'lt'
+  | 'L'
+  | 'unidad'
+  | 'un'
+  | 'paquete'
+  | 'caja'
+  | 'botella'
+  | 'rollo'
+  | 'galon';
+
 export interface InventoryItem {
   id: string;
   code: string;
   name: string;
-  category: 'carnes' | 'verduras' | 'lacteos' | 'licores_bebidas' | 'secos_abarrotes' | 'empaques';
+  category: 'carnes' | 'verduras' | 'lacteos' | 'licores_bebidas' | 'secos_abarrotes' | 'empaques' | string;
   currentStock: number;
   minimumStock: number;
-  unit: 'kg' | 'g' | 'lt' | 'ml' | 'unidad' | 'botella';
+  minStock?: number;
+  unit: BaseUnitMeasure | string;
   unitCost: number;
+  costPerGramOrUnit?: number; // Cost normalized per gram, per ml, or per unit
+  unitMeasureType?: 'mass' | 'volume' | 'count';
   supplierId: string;
   supplierName: string;
   lastRestockedAt: string;
@@ -250,7 +273,7 @@ export interface PurchaseInvoice {
   supplierNit: string;
   date: string;
   dueDate?: string;
-  paymentMethod: PaymentMethod | 'credito_proveedor';
+  paymentMethod: PaymentMethod | 'credito_proveedor' | string;
   paymentStatus: 'paid' | 'pending';
   items: PurchaseInvoiceItem[];
   subtotal: number;
@@ -280,15 +303,38 @@ export interface Supplier {
 export interface ExpenseRecord {
   id: string;
   voucherNumber: string;
-  category: 'materia_prima' | 'compras_insumos' | 'nomina' | 'servicios' | 'mantenimiento' | 'arriendo' | 'impuestos_dian' | 'marketing';
+  category:
+    | 'insumos_proveedores'
+    | 'servicios_publicos'
+    | 'mantenimiento'
+    | 'nomina_anticipos'
+    | 'caja_menor_varios'
+    | 'materia_prima'
+    | 'compras_insumos'
+    | 'nomina'
+    | 'servicios'
+    | 'arriendo'
+    | 'impuestos_dian'
+    | 'marketing'
+    | string;
   description: string;
   amount: number;
   taxDeductible: boolean;
-  paymentMethod: PaymentMethod;
+  paymentMethod: PaymentMethod | 'caja_menor' | 'efectivo' | 'transferencia' | 'datafono' | string;
   paidTo: string;
   paidAt: string;
+  date?: string;
+  time?: string;
   approvedBy: string;
   status: 'paid' | 'pending_approval';
+  supplierId?: string;
+  supplierName?: string;
+  supplierNit?: string;
+  pendingInvoiceNumber?: string;
+  purchaseInvoiceId?: string;
+  conceptNotes?: string;
+  recipientSignatureName?: string;
+  branchId?: string;
 }
 
 export interface ZReportClose {
@@ -439,3 +485,69 @@ export interface TenantRegistrationPayload {
   selectedModules: ModuleType[];
   monthlyFeeUsd: number;
 }
+
+// ----------------------------------------------------
+// Global Admin & Security Policy Configuration Models
+// ----------------------------------------------------
+
+export type WhitelistRuleType = 'wifi_ssid' | 'ip_address' | 'device_id';
+
+export interface WhitelistRule {
+  id: string;
+  type: WhitelistRuleType;
+  label: string;
+  value: string;
+  description?: string;
+  isActive: boolean;
+  addedAt: string;
+}
+
+export interface SecurityPolicyConfig {
+  whitelistEnabled: boolean;
+  whitelistMode: 'strict_block' | 'require_admin_override' | 'audit_warning';
+  currentWifiSsid: string;
+  currentPublicIp: string;
+  whitelistRules: WhitelistRule[];
+  require2FaForAdmins: boolean;
+  adminSessionTimeoutMinutes: number;
+}
+
+export type EmailRecipientRole = 'owner' | 'accountant' | 'manager' | 'auditor';
+
+export interface EmailRecipient {
+  id: string;
+  name: string;
+  email: string;
+  role: EmailRecipientRole;
+  isActive: boolean;
+  receiveDailyZ: boolean;
+  receiveCashAudits: boolean;
+  receiveWeeklyReport: boolean;
+  receiveMonthlyTax: boolean;
+  receiveLowStockAlert: boolean;
+  receiveCancellationAlert: boolean;
+}
+
+export interface EmailReportsConfig {
+  recipients: EmailRecipient[];
+  schedule: {
+    sendDailyZReport: boolean;
+    sendCashDrawerAudits: boolean;
+    sendWeeklySummary: boolean;
+    weeklyDay: 'lunes' | 'martes' | 'miercoles' | 'jueves' | 'viernes' | 'sabado' | 'domingo';
+    sendMonthlyTaxReport: boolean;
+  };
+  alerts: {
+    notifyLowStock: boolean;
+    notifyOrderCancellations: boolean;
+    minOrderCancellationAmountAlert: number;
+    notifyDiscountSurges: boolean;
+  };
+  smtpServer: {
+    provider: string;
+    senderEmail: string;
+    status: 'connected' | 'error';
+    lastTestedAt?: string;
+  };
+}
+

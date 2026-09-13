@@ -23,6 +23,7 @@ import { DriversModule } from './components/modules/DriversModule';
 import { WaiterShiftsModule } from './components/modules/WaiterShiftsModule';
 import { AiCopilotModule } from './components/modules/AiCopilotModule';
 import { SuperAdminModule } from './components/modules/SuperAdminModule';
+import { AdminSettingsModule } from './components/modules/AdminSettingsModule';
 
 const MainContent: React.FC = () => {
   const {
@@ -63,6 +64,8 @@ const MainContent: React.FC = () => {
         return <WaiterShiftsModule />;
       case 'ai_copilot':
         return <AiCopilotModule />;
+      case 'admin_settings':
+        return <AdminSettingsModule />;
       case 'superadmin':
         return <SuperAdminModule />;
       default:

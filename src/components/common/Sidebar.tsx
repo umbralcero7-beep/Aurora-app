@@ -15,6 +15,7 @@ import {
   Clock3,
   Sparkles,
   ShieldCheck,
+  Sliders,
   ChevronLeft,
   ChevronRight,
   Lock,
@@ -103,8 +104,14 @@ const MODULES: SidebarItem[] = [
     icon: Sparkles
   },
   {
+    id: 'admin_settings',
+    label: '12. Admin & Configuración',
+    shortLabel: 'Admin Global',
+    icon: Sliders
+  },
+  {
     id: 'superadmin',
-    label: '12. SuperAdmin SaaS & Rust',
+    label: '13. SuperAdmin SaaS & Rust',
     shortLabel: 'SuperAdmin',
     icon: ShieldCheck
   }

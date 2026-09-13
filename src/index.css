@@ -114,11 +114,15 @@ html, body, #root {
   .printable-ticket,
   #thermal-receipt-printable,
   #thermal-report-printable,
+  #thermal-expense-printable,
+  #thermal-purchase-printable,
   .thermal-printable-document,
   #thermal-ticket *,
   .printable-ticket *,
   #thermal-receipt-printable *,
   #thermal-report-printable *,
+  #thermal-expense-printable *,
+  #thermal-purchase-printable *,
   .thermal-printable-document * {
     visibility: visible !important;
   }
@@ -128,6 +132,8 @@ html, body, #root {
   .printable-ticket,
   #thermal-receipt-printable,
   #thermal-report-printable,
+  #thermal-expense-printable,
+  #thermal-purchase-printable,
   .thermal-printable-document {
     display: block !important;
     position: absolute !important;
@@ -172,6 +178,8 @@ html, body, #root {
   .printable-ticket.paper-80mm,
   #thermal-receipt-printable.paper-80mm,
   #thermal-report-printable.paper-80mm,
+  #thermal-expense-printable.paper-80mm,
+  #thermal-purchase-printable.paper-80mm,
   .thermal-printable-document.paper-80mm {
     width: 72mm !important;
     max-width: 72mm !important;
@@ -184,6 +192,8 @@ html, body, #root {
   .printable-ticket pre,
   #thermal-receipt-printable pre,
   #thermal-report-printable pre,
+  #thermal-expense-printable pre,
+  #thermal-purchase-printable pre,
   .thermal-printable-document pre {
     font-family: 'JetBrains Mono', 'Courier New', Courier, monospace !important;
     color: #000000 !important;

@@ -483,9 +483,15 @@ export const PosModule: React.FC = () => {
                       <span className="font-mono font-bold text-xs bg-[#0E4D82] text-white px-2 py-0.5 rounded">
                         {ord.orderNumber}
                       </span>
-                      <span className="text-xs font-bold text-[#0E4D82]">
-                        {ord.tableName || 'Mostrador'}
-                      </span>
+                      {ord.parkedReason?.includes('[DOMICILIO - DIAN]') ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                          [DOMICILIO - DIAN]
+                        </span>
+                      ) : (
+                        <span className="text-xs font-bold text-[#0E4D82]">
+                          {ord.tableName || 'Mostrador'}
+                        </span>
+                      )}
                     </div>
 
                     {ord.customer && (
@@ -518,6 +524,16 @@ export const PosModule: React.FC = () => {
                     <button
                       onClick={() => {
                         resumeParkedOrder(ord.id);
+                        if (ord.customer) {
+                          setCustomerDocType(ord.customer.documentType || 'CC');
+                          setCustomerDocNum(ord.customer.documentNumber || '');
+                          setCustomerName(ord.customer.fullName || '');
+                          setCustomerEmail(ord.customer.email || '');
+                          setCustomerPhone(ord.customer.phone || '');
+                        }
+                        if (ord.requiresElectronicInvoice) {
+                          setRequiresFE(true);
+                        }
                         setPosMode('quick');
                       }}
                       className="px-4 py-2.5 rounded-xl bg-[#D9784D] hover:bg-[#D9784D]/90 text-white font-bold text-xs shadow-md transition-transform active:scale-95"

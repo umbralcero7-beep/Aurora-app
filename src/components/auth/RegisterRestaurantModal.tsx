@@ -62,10 +62,10 @@ export const RegisterRestaurantModal: React.FC<RegisterRestaurantModalProps> = (
 
   // Step 1: Restaurant Basic Info
   const [companyName, setCompanyName] = useState<string>('Restaurante Gourmet La Fogata');
-  const [nit, setNit] = useState<string>('901.884.230-5');
+  const [nit, setNit] = useState<string>('901.999.020-5');
   const [adminName, setAdminName] = useState<string>('Carlos Mendoza');
   const [adminEmail, setAdminEmail] = useState<string>('admin@lafogata.co');
-  const [password, setPassword] = useState<string>('1234');
+  const [password, setPassword] = useState<string>('');
   const [city, setCity] = useState<string>('Medellín, Antioquia');
   const [phone, setPhone] = useState<string>('+57 314 892 4410');
 

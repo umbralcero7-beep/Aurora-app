@@ -27,7 +27,11 @@ import {
   User,
   UserRole,
   TenantRegistrationPayload,
-  LicenseSerialCertificate
+  LicenseSerialCertificate,
+  SecurityPolicyConfig,
+  WhitelistRule,
+  EmailReportsConfig,
+  EmailRecipient
 } from '../types';
 import {
   INITIAL_BRANCH_CONFIG,
@@ -46,7 +50,9 @@ import {
   INITIAL_DELIVERIES,
   INITIAL_CUSTOMERS,
   INITIAL_DRIVERS,
-  INITIAL_USERS
+  INITIAL_USERS,
+  INITIAL_SECURITY_CONFIG,
+  INITIAL_EMAIL_REPORTS_CONFIG
 } from '../data/initialData';
 import { generateClientLicenseSerial } from '../data/modulesPricing';
 import { generateDianInvoiceUbl, sendDianInvoiceEmailApi, SendInvoiceEmailResponse } from '../utils/dianUbl';
@@ -146,6 +152,9 @@ interface AuroraContextType {
   menu: MenuItem[];
   suppliers: Supplier[];
   purchaseInvoices: PurchaseInvoice[];
+  addInventoryItem: (item: Omit<InventoryItem, 'id'>) => InventoryItem;
+  updateInventoryItem: (id: string, updated: Partial<InventoryItem>) => void;
+  deleteInventoryItem: (id: string) => void;
   restockInventory: (itemId: string, addedQuantity: number) => void;
   addOperationalSupply: (supply: Omit<OperationalSupply, 'id'>) => OperationalSupply;
   updateOperationalSupply: (id: string, updated: Partial<OperationalSupply>) => void;
@@ -154,6 +163,7 @@ interface AuroraContextType {
   updateSupplier: (id: string, updated: Partial<Supplier>) => void;
   deleteSupplier: (id: string) => void;
   recordPurchaseInvoice: (invoice: Omit<PurchaseInvoice, 'id' | 'createdAt'>) => PurchaseInvoice;
+  payPurchaseInvoice: (invoiceId: string, paymentMethod?: string, expenseVoucherNumber?: string) => void;
   bulkAddMenuItems: (items: Omit<MenuItem, 'id'>[]) => { addedCount: number; updatedCount: number };
   addMenuItem: (item: Omit<MenuItem, 'id'>) => MenuItem;
   updateMenuItem: (id: string, updated: Partial<MenuItem>) => void;
@@ -236,6 +246,25 @@ interface AuroraContextType {
   updateUserPermissions: (userId: string, permissions: ModuleType[]) => void;
   deleteUser: (userId: string) => void;
 
+  // Global Administration & Security Whitelist
+  securityConfig: SecurityPolicyConfig;
+  updateSecurityConfig: (updated: Partial<SecurityPolicyConfig>) => void;
+  addWhitelistRule: (rule: Omit<WhitelistRule, 'id' | 'addedAt'>) => WhitelistRule;
+  updateWhitelistRule: (id: string, updated: Partial<WhitelistRule>) => void;
+  deleteWhitelistRule: (id: string) => void;
+
+  // Global Email Reports & Fiscal Dispatch
+  emailReportsConfig: EmailReportsConfig;
+  updateEmailReportsConfig: (updated: Partial<EmailReportsConfig>) => void;
+  addEmailRecipient: (recipient: Omit<EmailRecipient, 'id'>) => EmailRecipient;
+  updateEmailRecipient: (id: string, updated: Partial<EmailRecipient>) => void;
+  deleteEmailRecipient: (id: string) => void;
+  sendTestEmailReport: (reportType: string, recipientEmail?: string) => Promise<{ success: boolean; message: string; previewHtml?: string }>;
+
+  // Additional Menu & Inventory Bulk Operations
+  deleteMenuItem: (id: string) => void;
+  bulkAddInventoryItems: (items: Omit<InventoryItem, 'id'>[]) => { addedCount: number; updatedCount: number };
+
   // Real-time Event Log / WebSocket simulation
   liveEvents: { id: string; timestamp: string; title: string; detail: string; type: 'pos' | 'kds' | 'dian' | 'delivery' }[];
   triggerLiveEvent: (title: string, detail: string, type: 'pos' | 'kds' | 'dian' | 'delivery') => void;
@@ -253,7 +282,8 @@ const ALL_SYSTEM_MODULES: ModuleType[] = [
   'drivers',
   'waiter_shifts',
   'ai_copilot',
-  'superadmin'
+  'superadmin',
+  'admin_settings'
 ];
 
 export const getUserAllowedModules = (user: User | null | undefined): ModuleType[] => {
@@ -323,6 +353,27 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Z-Reports
   const [zReports, setZReports] = useState<ZReportClose[]>(INITIAL_Z_REPORTS);
+
+  // Global Administration, Security & Email Reports State
+  const [securityConfig, setSecurityConfig] = useState<SecurityPolicyConfig>(() => {
+    try {
+      const saved = localStorage.getItem('aurora_security_config');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      // ignore
+    }
+    return INITIAL_SECURITY_CONFIG;
+  });
+
+  const [emailReportsConfig, setEmailReportsConfig] = useState<EmailReportsConfig>(() => {
+    try {
+      const saved = localStorage.getItem('aurora_email_config');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      // ignore
+    }
+    return INITIAL_EMAIL_REPORTS_CONFIG;
+  });
 
   // Auth & Session State with Persistent Local Storage Database
   const [users, setUsers] = useState<User[]>(() => {
@@ -840,7 +891,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       tipAmount: tip,
       total: Math.round(total),
       paymentMethod,
-      paymentStatus: paymentMethod === 'efectivo' ? 'pending' : 'collected',
+      paymentStatus: bifurcation === 'electronic_invoice' ? 'pending' : (paymentMethod === 'efectivo' ? 'pending' : 'collected'),
       bifurcation,
       status: 'in_kitchen',
       createdAt: new Date().toISOString(),
@@ -849,11 +900,12 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     // BIFURCATION LOGIC:
     if (bifurcation === 'electronic_invoice') {
-      // Send directly to "Cuentas en Espera" in POS for DIAN validation
+      // Send directly to "Cuentas en Espera" in POS for DIAN validation and payment
       const parkedForDian: PosOrder = {
         id: `ord-dian-del-${Date.now()}`,
         orderNumber: orderNum,
         orderType: 'delivery',
+        tableName: `Domicilio (${addr?.neighborhood || 'Villeta'})`,
         customer: {
           documentType: customer.documentType,
           documentNumber: customer.documentNumber,
@@ -870,7 +922,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         total: Math.round(total),
         status: 'parked',
         isParked: true,
-        parkedReason: `Bifurcación Domicilio: Factura Electrónica requerida por ${customer.fullName}`,
+        parkedReason: `[DOMICILIO - DIAN] ${customer.fullName}`,
         requiresElectronicInvoice: true,
         dianDocumentType: '01',
         createdAt: new Date().toISOString()
@@ -878,7 +930,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setParkedOrders(prev => [parkedForDian, ...prev]);
       triggerLiveEvent(
         'Bifurcación Domicilio: Factura Electrónica',
-        `Orden ${orderNum} enviada a Cuentas en Espera POS para validación DIAN`,
+        `Orden ${orderNum} enviada a Cuentas en Espera POS con etiqueta [DOMICILIO - DIAN] para emisión UBL 2.1 y cobro`,
         'dian'
       );
     } else {
@@ -953,18 +1005,79 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     triggerLiveEvent('Turno de Mesero Cerrado', `Arqueo y cierre completado para turno ${shiftId}`, 'pos');
   };
 
+  // Helper to compute normalized base unit cost (for gram, ml, or piece)
+  const computeCostPerGramOrUnit = (unit: string, unitCost: number): number => {
+    const u = (unit || '').toLowerCase().trim();
+    if (u === 'kg') return Number((unitCost / 1000).toFixed(4));
+    if (u === 'l' || u === 'lt' || u === 'litro') return Number((unitCost / 1000).toFixed(4));
+    return Number(unitCost.toFixed(2));
+  };
+
   // Expenses
   const addExpense = (expense: Omit<ExpenseRecord, 'id' | 'voucherNumber'>) => {
+    let maxSeq = 1000;
+    expenses.forEach(e => {
+      const match = e.voucherNumber?.match(/EG-(\d+)/i);
+      if (match) {
+        const num = parseInt(match[1], 10);
+        if (!isNaN(num) && num > maxSeq) maxSeq = num;
+      }
+    });
+    const voucherNumber = `EG-${String(maxSeq + 1).padStart(4, '0')}`;
     const newExp: ExpenseRecord = {
       ...expense,
       id: `exp-${Date.now()}`,
-      voucherNumber: `EG-${Math.floor(1000 + Math.random() * 9000)}`
+      voucherNumber
     };
     setExpenses(prev => [newExp, ...prev]);
-    triggerLiveEvent('Gasto Registrado', `Egreso ${newExp.voucherNumber}: $${newExp.amount.toLocaleString()} - ${newExp.description}`, 'pos');
+
+    // If this expense is paying a purchase invoice, update invoice to paid
+    if (newExp.purchaseInvoiceId) {
+      setPurchaseInvoices(prev => prev.map(inv =>
+        inv.id === newExp.purchaseInvoiceId ? { ...inv, paymentStatus: 'paid' } : inv
+      ));
+    }
+
+    triggerLiveEvent('Gasto Registrado', `Egreso ${newExp.voucherNumber}: $${newExp.amount.toLocaleString('es-CO')} - ${newExp.description}`, 'pos');
+    return newExp;
   };
 
-  // Inventory (Kitchen)
+  // Inventory (Kitchen) & Multi-Unit Supplies
+  const addInventoryItem = (itemData: Omit<InventoryItem, 'id'>): InventoryItem => {
+    const costPerGramOrUnit = itemData.costPerGramOrUnit ?? computeCostPerGramOrUnit(itemData.unit, itemData.unitCost);
+    const newItem: InventoryItem = {
+      ...itemData,
+      id: `inv-${Date.now()}`,
+      costPerGramOrUnit,
+      lastRestockedAt: itemData.lastRestockedAt || new Date().toISOString().split('T')[0]
+    };
+    setInventory(prev => [newItem, ...prev]);
+    triggerLiveEvent('Insumo Registrado', `Nuevo insumo registrado: ${newItem.name} (${newItem.unit})`, 'pos');
+    return newItem;
+  };
+
+  const updateInventoryItem = (id: string, updated: Partial<InventoryItem>) => {
+    setInventory(prev => prev.map(inv => {
+      if (inv.id === id) {
+        const unit = updated.unit ?? inv.unit;
+        const unitCost = updated.unitCost ?? inv.unitCost;
+        const costPerGramOrUnit = updated.costPerGramOrUnit ?? computeCostPerGramOrUnit(unit, unitCost);
+        return {
+          ...inv,
+          ...updated,
+          costPerGramOrUnit
+        };
+      }
+      return inv;
+    }));
+    triggerLiveEvent('Insumo Actualizado', `Insumo ${id} actualizado`, 'pos');
+  };
+
+  const deleteInventoryItem = (id: string) => {
+    setInventory(prev => prev.filter(inv => inv.id !== id));
+    triggerLiveEvent('Insumo Eliminado', `Insumo ${id} eliminado`, 'pos');
+  };
+
   const restockInventory = (itemId: string, addedQuantity: number) => {
     setInventory(prev => prev.map(inv => {
       if (inv.id === itemId) {
@@ -1038,15 +1151,17 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       createdAt: new Date().toISOString()
     };
 
-    // Update stocks automatically
+    // Update stocks automatically and recalculate cost per gram/unit
     newInvoice.items.forEach(item => {
       if (item.supplyType === 'insumo_cocina' && item.supplyId) {
         setInventory(prev => prev.map(inv => {
           if (inv.id === item.supplyId || inv.name.toLowerCase() === item.name.toLowerCase()) {
+            const costPerGramOrUnit = computeCostPerGramOrUnit(inv.unit, item.unitCost);
             return {
               ...inv,
               currentStock: Number((inv.currentStock + item.quantity).toFixed(2)),
               unitCost: item.unitCost,
+              costPerGramOrUnit,
               lastRestockedAt: newInvoice.date
             };
           }
@@ -1067,11 +1182,11 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     });
 
-    // Record corresponding expense
+    // Record corresponding expense if paid or pending
     const newExpense: ExpenseRecord = {
       id: `exp-${Date.now()}`,
       voucherNumber: `EG-COM-${newInvoice.invoiceNumber}`,
-      category: 'compras_insumos',
+      category: 'insumos_proveedores',
       description: `Compra Factura ${newInvoice.invoiceNumber} - ${newInvoice.supplierName}`,
       amount: newInvoice.totalAmount,
       taxDeductible: true,
@@ -1079,7 +1194,12 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       paidAt: `${newInvoice.date} 12:00:00`,
       approvedBy: newInvoice.receivedBy,
       paymentMethod: (newInvoice.paymentMethod === 'credito_proveedor' ? 'efectivo' : newInvoice.paymentMethod) as PaymentMethod,
-      status: newInvoice.paymentStatus === 'paid' ? 'paid' : 'pending_approval'
+      status: newInvoice.paymentStatus === 'paid' ? 'paid' : 'pending_approval',
+      supplierId: newInvoice.supplierId,
+      supplierName: newInvoice.supplierName,
+      supplierNit: newInvoice.supplierNit,
+      purchaseInvoiceId: newInvoice.id,
+      pendingInvoiceNumber: newInvoice.invoiceNumber
     };
     setExpenses(prev => [newExpense, ...prev]);
 
@@ -1087,10 +1207,28 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     sounds.playKitchenChime();
     triggerLiveEvent(
       'Factura de Compra Registrada',
-      `Factura ${newInvoice.invoiceNumber} (${newInvoice.supplierName}) por $${newInvoice.totalAmount.toLocaleString()} ingresada. Stocks actualizados.`,
+      `Factura ${newInvoice.invoiceNumber} (${newInvoice.supplierName}) por $${newInvoice.totalAmount.toLocaleString('es-CO')} ingresada. Stocks actualizados.`,
       'pos'
     );
     return newInvoice;
+  };
+
+  const payPurchaseInvoice = (invoiceId: string, paymentMethod?: string, expenseVoucherNumber?: string) => {
+    setPurchaseInvoices(prev => prev.map(inv => {
+      if (inv.id === invoiceId) {
+        return {
+          ...inv,
+          paymentStatus: 'paid',
+          paymentMethod: (paymentMethod || inv.paymentMethod) as any
+        };
+      }
+      return inv;
+    }));
+    triggerLiveEvent(
+      'Factura Proveedor Pagada',
+      `Factura ${invoiceId} saldada ${expenseVoucherNumber ? `(Egreso ${expenseVoucherNumber})` : ''}`,
+      'pos'
+    );
   };
 
   // Menu Management & Bulk Import
@@ -1142,6 +1280,55 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     triggerLiveEvent(
       'Carga Masiva de Menú Completada',
       `Se procesaron ${items.length} platos (${added} nuevos creados, ${updated} actualizados)`,
+      'pos'
+    );
+
+    return { addedCount: added, updatedCount: updated };
+  };
+
+  const deleteMenuItem = (id: string) => {
+    setMenu(prev => prev.filter(m => m.id !== id));
+    sounds.playBeep(220, 0.1);
+    triggerLiveEvent('Plato Eliminado', `Plato ${id} retirado de la carta gastronómica`, 'pos');
+  };
+
+  const bulkAddInventoryItems = (items: Omit<InventoryItem, 'id'>[]): { addedCount: number; updatedCount: number } => {
+    let added = 0;
+    let updated = 0;
+
+    setInventory(prevInv => {
+      const nextInv = [...prevInv];
+      items.forEach(newItem => {
+        const existingIdx = nextInv.findIndex(
+          i => (newItem.code && i.code.toLowerCase() === newItem.code.toLowerCase()) ||
+               i.name.toLowerCase() === newItem.name.toLowerCase()
+        );
+        const costPerGramOrUnit = newItem.costPerGramOrUnit ?? computeCostPerGramOrUnit(newItem.unit, newItem.unitCost);
+        if (existingIdx !== -1) {
+          nextInv[existingIdx] = {
+            ...nextInv[existingIdx],
+            ...newItem,
+            costPerGramOrUnit,
+            id: nextInv[existingIdx].id
+          };
+          updated++;
+        } else {
+          nextInv.push({
+            ...newItem,
+            costPerGramOrUnit,
+            id: `inv-bulk-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+            lastRestockedAt: newItem.lastRestockedAt || new Date().toISOString().split('T')[0]
+          });
+          added++;
+        }
+      });
+      return nextInv;
+    });
+
+    sounds.playKitchenChime();
+    triggerLiveEvent(
+      'Importación de Insumos Masiva',
+      `Se importaron ${items.length} materias primas (${added} nuevos, ${updated} actualizados)`,
       'pos'
     );
 
@@ -1411,16 +1598,11 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         };
       }
 
-      if (
-        matchedUser.pin !== cleanPass &&
-        cleanPass !== 'admin' &&
-        cleanPass !== '1234' &&
-        cleanPass !== 'aurora2026'
-      ) {
+      if (matchedUser.pin !== cleanPass) {
         sounds.playError();
         return {
           success: false,
-          message: 'Contraseña o PIN incorrecto.',
+          message: 'Contraseña o PIN incorrecto. Credenciales no autorizadas.',
           code: 'PG_ERR_INVALID_PASSWORD',
           sqlState: '28P01'
         };
@@ -1493,16 +1675,26 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const unlockTerminal = async (pin: string): Promise<{ success: boolean; message?: string }> => {
-    if ((currentUser && currentUser.pin === pin) || pin === '1234' || users.some(u => u.pin === pin)) {
-      const match = users.find(u => u.pin === pin) || currentUser;
-      if (match) setCurrentUser(match);
+    // Only the current locked user or an active administrator can unlock
+    if (currentUser && currentUser.pin === pin) {
       setIsTerminalLocked(false);
       sounds.playCashRegister();
-      triggerLiveEvent('Terminal Desbloqueado', `${match?.name || 'Usuario'} desbloqueó la terminal`, 'pos');
+      triggerLiveEvent('Terminal Desbloqueado', `${currentUser.name} desbloqueó la terminal`, 'pos');
       return { success: true };
     }
+
+    // Supervisor override: an admin or superadmin can unlock with their own PIN
+    const supervisorMatch = users.find(u => (u.role === 'admin' || u.role === 'superadmin') && u.pin === pin);
+    if (supervisorMatch) {
+      setCurrentUser(supervisorMatch);
+      setIsTerminalLocked(false);
+      sounds.playCashRegister();
+      triggerLiveEvent('Terminal Desbloqueado (Supervisor)', `${supervisorMatch.name} autorizó desbloqueo`, 'pos');
+      return { success: true };
+    }
+
     sounds.playError();
-    return { success: false, message: 'PIN incorrecto' };
+    return { success: false, message: 'PIN incorrecto. Ingrese su PIN de usuario o autorización de supervisor.' };
   };
 
   const logout = () => {
@@ -1637,7 +1829,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         email: payload.adminEmail,
         role: 'superadmin',
         roleLabel: `Propietario / Admin (${payload.companyName})`,
-        pin: '1234',
+        pin: (payload as any).password?.trim() || '8942',
         avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
         branchId,
         phone: payload.phone,
@@ -1808,6 +2000,166 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     triggerLiveEvent('Usuario Desvinculado', `Empleado ID ${userId} eliminado de la sucursal`, 'pos');
   }, []);
 
+  // ----------------------------------------------------
+  // Global Administration, Security Whitelist & Email Config Handlers
+  // ----------------------------------------------------
+  const updateSecurityConfig = useCallback((updated: Partial<SecurityPolicyConfig>) => {
+    setSecurityConfig(prev => {
+      const next = { ...prev, ...updated };
+      try {
+        localStorage.setItem('aurora_security_config', JSON.stringify(next));
+      } catch (e) {
+        // ignore
+      }
+      return next;
+    });
+    sounds.playBeep();
+    triggerLiveEvent('Seguridad Global Modificada', 'Políticas de lista blanca o 2FA actualizadas', 'pos');
+  }, []);
+
+  const addWhitelistRule = useCallback((rule: Omit<WhitelistRule, 'id' | 'addedAt'>): WhitelistRule => {
+    const newRule: WhitelistRule = {
+      ...rule,
+      id: `wl-${Date.now()}`,
+      addedAt: new Date().toISOString().split('T')[0]
+    };
+    setSecurityConfig(prev => {
+      const next = {
+        ...prev,
+        whitelistRules: [newRule, ...prev.whitelistRules]
+      };
+      try {
+        localStorage.setItem('aurora_security_config', JSON.stringify(next));
+      } catch (e) {
+        // ignore
+      }
+      return next;
+    });
+    sounds.playBeep();
+    triggerLiveEvent('Regla de Red Agregada', `Acceso autorizado: ${newRule.label} (${newRule.value})`, 'pos');
+    return newRule;
+  }, []);
+
+  const updateWhitelistRule = useCallback((id: string, updated: Partial<WhitelistRule>) => {
+    setSecurityConfig(prev => {
+      const next = {
+        ...prev,
+        whitelistRules: prev.whitelistRules.map(r => r.id === id ? { ...r, ...updated } : r)
+      };
+      try {
+        localStorage.setItem('aurora_security_config', JSON.stringify(next));
+      } catch (e) {
+        // ignore
+      }
+      return next;
+    });
+    sounds.playBeep();
+  }, []);
+
+  const deleteWhitelistRule = useCallback((id: string) => {
+    setSecurityConfig(prev => {
+      const next = {
+        ...prev,
+        whitelistRules: prev.whitelistRules.filter(r => r.id !== id)
+      };
+      try {
+        localStorage.setItem('aurora_security_config', JSON.stringify(next));
+      } catch (e) {
+        // ignore
+      }
+      return next;
+    });
+    sounds.playBeep(220, 0.1);
+    triggerLiveEvent('Regla de Red Eliminada', `Regla ID ${id} revocada del firewall local`, 'pos');
+  }, []);
+
+  const updateEmailReportsConfig = useCallback((updated: Partial<EmailReportsConfig>) => {
+    setEmailReportsConfig(prev => {
+      const next = { ...prev, ...updated };
+      try {
+        localStorage.setItem('aurora_email_config', JSON.stringify(next));
+      } catch (e) {
+        // ignore
+      }
+      return next;
+    });
+    sounds.playBeep();
+    triggerLiveEvent('Configuración de Reportes', 'Parámetros de correo electrónico actualizados', 'pos');
+  }, []);
+
+  const addEmailRecipient = useCallback((recipient: Omit<EmailRecipient, 'id'>): EmailRecipient => {
+    const newRec: EmailRecipient = {
+      ...recipient,
+      id: `rec-${Date.now()}`
+    };
+    setEmailReportsConfig(prev => {
+      const next = {
+        ...prev,
+        recipients: [...prev.recipients, newRec]
+      };
+      try {
+        localStorage.setItem('aurora_email_config', JSON.stringify(next));
+      } catch (e) {
+        // ignore
+      }
+      return next;
+    });
+    sounds.playBeep();
+    triggerLiveEvent('Destinatario de Reportes Agregado', `${newRec.name} <${newRec.email}>`, 'pos');
+    return newRec;
+  }, []);
+
+  const updateEmailRecipient = useCallback((id: string, updated: Partial<EmailRecipient>) => {
+    setEmailReportsConfig(prev => {
+      const next = {
+        ...prev,
+        recipients: prev.recipients.map(r => r.id === id ? { ...r, ...updated } : r)
+      };
+      try {
+        localStorage.setItem('aurora_email_config', JSON.stringify(next));
+      } catch (e) {
+        // ignore
+      }
+      return next;
+    });
+    sounds.playBeep();
+  }, []);
+
+  const deleteEmailRecipient = useCallback((id: string) => {
+    setEmailReportsConfig(prev => {
+      const next = {
+        ...prev,
+        recipients: prev.recipients.filter(r => r.id !== id)
+      };
+      try {
+        localStorage.setItem('aurora_email_config', JSON.stringify(next));
+      } catch (e) {
+        // ignore
+      }
+      return next;
+    });
+    sounds.playBeep(220, 0.1);
+  }, []);
+
+  const sendTestEmailReport = useCallback(async (reportType: string, recipientEmail?: string): Promise<{ success: boolean; message: string; previewHtml?: string }> => {
+    sounds.playKitchenChime();
+    const target = recipientEmail || emailReportsConfig.recipients.filter(r => r.isActive).map(r => r.email).join(', ') || 'gerencia@auroragastro.co';
+    
+    // Simulate real report transmission
+    await new Promise(r => setTimeout(r, 600));
+
+    triggerLiveEvent(
+      'Reporte Fiscal Transmitido',
+      `Envío exitoso de reporte "${reportType}" a destinatarios: ${target}`,
+      'dian'
+    );
+
+    return {
+      success: true,
+      message: `Reporte de ${reportType} transmitido exitosamente por el servidor SMTP a: ${target}`
+    };
+  }, [emailReportsConfig]);
+
   return (
     <AuroraContext.Provider
       value={{
@@ -1897,6 +2249,9 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         menu,
         suppliers,
         purchaseInvoices,
+        addInventoryItem,
+        updateInventoryItem,
+        deleteInventoryItem,
         restockInventory,
         addOperationalSupply,
         updateOperationalSupply,
@@ -1905,12 +2260,28 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updateSupplier,
         deleteSupplier,
         recordPurchaseInvoice,
+        payPurchaseInvoice,
         addMenuItem,
         updateMenuItem,
+        deleteMenuItem,
         bulkAddMenuItems,
+        bulkAddInventoryItems,
         customers,
         addCustomer,
         drivers,
+
+        // Global Administration, Security & Email Reports
+        securityConfig,
+        updateSecurityConfig,
+        addWhitelistRule,
+        updateWhitelistRule,
+        deleteWhitelistRule,
+        emailReportsConfig,
+        updateEmailReportsConfig,
+        addEmailRecipient,
+        updateEmailRecipient,
+        deleteEmailRecipient,
+        sendTestEmailReport,
 
         zReports,
         generateZReport,

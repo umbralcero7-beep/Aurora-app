@@ -1,3 +1,5 @@
+import * as XLSX from 'xlsx';
+
 /**
  * AURORA OS - Universal CSV & Excel (.xlsx/.xml) Export Engine
  * Full Compliance with Colombian Localization, Microsoft Excel Windows Compatibility,
@@ -184,3 +186,53 @@ function formatXmlCell(val: any, type: 'string' | 'number' | 'currency' | 'date'
 
   return `<Cell><Data ss:Type="String">${escapeXml(String(val))}</Data></Cell>`;
 }
+
+export interface NativeXlsxExportOptions {
+  filename: string;
+  sheetName?: string;
+  headers: string[];
+  rows: (string | number | boolean | null | undefined)[][];
+  totalRow?: (string | number | null | undefined)[];
+}
+
+/**
+ * Generates and downloads a real, native Microsoft Excel (.xlsx) file using SheetJS (xlsx),
+ * complete with autofit columns and calculated total summaries.
+ */
+export function exportToNativeXlsx({
+  filename,
+  sheetName = 'Reporte AURORA',
+  headers,
+  rows,
+  totalRow
+}: NativeXlsxExportOptions): void {
+  const data: (string | number | boolean | null | undefined)[][] = [headers, ...rows];
+  if (totalRow) {
+    data.push(totalRow);
+  }
+  const ws = XLSX.utils.aoa_to_sheet(data);
+
+  // Auto-fit column widths
+  const colWidths = headers.map((header, colIndex) => {
+    let maxLen = header.length;
+    rows.forEach(r => {
+      const cell = r[colIndex];
+      if (cell !== undefined && cell !== null) {
+        const len = String(cell).length;
+        if (len > maxLen) maxLen = len;
+      }
+    });
+    if (totalRow && totalRow[colIndex] !== undefined && totalRow[colIndex] !== null) {
+      const len = String(totalRow[colIndex]).length;
+      if (len > maxLen) maxLen = len;
+    }
+    return { wch: Math.min(Math.max(maxLen + 3, 12), 40) };
+  });
+  ws['!cols'] = colWidths;
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, sheetName.substring(0, 31));
+  const cleanName = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
+  XLSX.writeFile(wb, cleanName);
+}
+
