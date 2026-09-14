@@ -53,6 +53,15 @@ html, body, #root {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Hide scrollbar for clean horizontal tab carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Safe area insets for modern mobile devices */
 .safe-area-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0.5rem);

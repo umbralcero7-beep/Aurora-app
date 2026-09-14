@@ -25,6 +25,7 @@ import {
   Loader2,
   ExternalLink,
   AlertCircle,
+  AlertTriangle,
   FileCheck,
   Users,
   UserCheck,
@@ -112,6 +113,28 @@ export const SuperAdminModule: React.FC = () => {
 
   // Selected User reference
   const selectedUser = users.find(u => u.id === selectedUserId) || users[0];
+
+  // User Deletion & Feedback State (Safe in-app modal, replaces blocked iframe window.confirm)
+  const [userToDelete, setUserToDelete] = useState<User | null>(null);
+  const [userFeedbackMessage, setUserFeedbackMessage] = useState<string | null>(null);
+
+  const handleDeleteUserConfirm = () => {
+    if (!userToDelete) return;
+    const deletedId = userToDelete.id;
+    const deletedName = userToDelete.name;
+    deleteUser(deletedId);
+    setUserToDelete(null);
+    sounds.playSuccess();
+    setUserFeedbackMessage(`Cuenta de "${deletedName}" eliminada con éxito.`);
+    setTimeout(() => setUserFeedbackMessage(null), 4500);
+
+    if (selectedUserId === deletedId) {
+      const remaining = users.filter(u => u.id !== deletedId);
+      if (remaining.length > 0) {
+        setSelectedUserId(remaining[0].id);
+      }
+    }
+  };
 
   // SMTP Test state
   const [testEmailAddress, setTestEmailAddress] = useState<string>('umbralcero7@gmail.com');
@@ -608,7 +631,7 @@ export const SuperAdminModule: React.FC = () => {
                     Control de Acceso Basado en Roles (RBAC)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Define qué módulos pueden ver y operar los meseros, cajeros, cocineros y repartidores en la barra de navegación y vistas principales.
+                    Define qué módulos pueden ver y operar administradores, contadores/auditores, meseros, cajeros, cocineros y repartidores en la barra de navegación y vistas principales.
                   </p>
                 </div>
               </div>
@@ -623,6 +646,23 @@ export const SuperAdminModule: React.FC = () => {
                 </button>
               </div>
             </div>
+
+            {/* In-app Notification Feedback Banner */}
+            {userFeedbackMessage && (
+              <div className="p-3.5 bg-emerald-50 border border-emerald-300 rounded-2xl text-emerald-900 text-xs font-bold flex items-center justify-between shadow-xs animate-in fade-in slide-in-from-top-2">
+                <div className="flex items-center gap-2.5">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  <span>{userFeedbackMessage}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setUserFeedbackMessage(null)}
+                  className="px-2 py-1 text-emerald-700 hover:text-emerald-950 text-xs font-bold rounded-lg hover:bg-emerald-100 transition-colors"
+                >
+                  Cerrar
+                </button>
+              </div>
+            )}
 
             {/* Modal / Inline Creator for New Employee */}
             {isAddingUser && (
@@ -680,6 +720,7 @@ export const SuperAdminModule: React.FC = () => {
                         setNewUserRole(role);
                         if (role === 'mesero') setNewUserPermissions(['waiter_orders', 'waiter_shifts', 'pos']);
                         else if (role === 'cajero') setNewUserPermissions(['pos', 'reports_z', 'expenses', 'finance', 'waiter_orders', 'ai_copilot']);
+                        else if (role === 'contador') setNewUserPermissions(['reports_z', 'finance', 'expenses', 'inventory', 'ai_copilot']);
                         else if (role === 'cocinero') setNewUserPermissions(['kds', 'inventory']);
                         else if (role === 'repartidor') setNewUserPermissions(['deliveries', 'drivers']);
                         else if (role === 'admin') setNewUserPermissions(SYSTEM_MODULES_LIST.map(m => m.id).filter(id => id !== 'superadmin'));
@@ -689,6 +730,7 @@ export const SuperAdminModule: React.FC = () => {
                     >
                       <option value="mesero">Mesero / Comandero</option>
                       <option value="cajero">Cajero / Facturador</option>
+                      <option value="contador">Contador / Auditor & Inventarios</option>
                       <option value="cocinero">Cocinero / Jefe Cocina</option>
                       <option value="repartidor">Repartidor / Motorizado</option>
                       <option value="admin">Administrador de Sede</option>
@@ -846,16 +888,30 @@ export const SuperAdminModule: React.FC = () => {
                         </div>
 
                         <div className="flex items-center gap-1 shrink-0">
-                          {u.role !== 'superadmin' && users.length > 1 && (
+                          {isSelf ? (
+                            <span
+                              className="text-[9px] text-slate-400 font-semibold px-2 py-0.5 rounded bg-slate-100"
+                              title="Tu propia sesión está activa. No es posible auto-eliminarse."
+                            >
+                              Sesión Activa
+                            </span>
+                          ) : users.length <= 1 ? (
+                            <span
+                              className="text-[9px] text-slate-400 font-semibold px-2 py-0.5 rounded bg-slate-100"
+                              title="Debe existir al menos una cuenta en el sistema."
+                            >
+                              Única Cuenta
+                            </span>
+                          ) : (
                             <button
+                              id={`btn-delete-user-${u.id}`}
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (window.confirm(`¿Deseas desvincular a ${u.name}?`)) {
-                                  deleteUser(u.id);
-                                }
+                                setUserToDelete(u);
                               }}
                               className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                              title="Eliminar empleado"
+                              title={`Eliminar cuenta de ${u.name}`}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -895,8 +951,20 @@ export const SuperAdminModule: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Quick Presets by Role */}
+                      {/* Actions: Presets & Delete Account */}
                       <div className="flex items-center gap-1.5 flex-wrap">
+                        {selectedUser.id !== currentUser?.id && users.length > 1 && (
+                          <button
+                            id="btn-delete-selected-user-detail"
+                            type="button"
+                            onClick={() => setUserToDelete(selectedUser)}
+                            className="px-2.5 py-1 text-[10px] font-bold rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 transition-colors flex items-center gap-1 mr-1 shadow-2xs"
+                            title="Eliminar esta cuenta del sistema"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Eliminar Cuenta</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -931,12 +999,32 @@ export const SuperAdminModule: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
+                            updateUserPermissions(selectedUser.id, ['reports_z', 'finance', 'expenses', 'inventory', 'ai_copilot']);
+                          }}
+                          className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200"
+                          title="Preset estándar para auditoría fiscal, cierres Z, finanzas, control de inventarios/kardex y reportes contables"
+                        >
+                          Preset Contador / Auditor & Inventarios
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
                             updateUserPermissions(selectedUser.id, ['kds', 'inventory']);
                           }}
                           className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
                           title="Preset estándar para cocina"
                         >
                           Preset Cocina
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateUserPermissions(selectedUser.id, ['deliveries', 'drivers']);
+                          }}
+                          className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
+                          title="Preset estándar para despachos y repartidores"
+                        >
+                          Preset Repartidor
                         </button>
                       </div>
                     </div>
@@ -1015,6 +1103,76 @@ export const SuperAdminModule: React.FC = () => {
                 )}
               </div>
             </div>
+
+            {/* In-App Confirmation Modal: Delete User Account */}
+            {userToDelete && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+                <div className="bg-white rounded-2xl shadow-2xl border border-red-200 w-full max-w-md p-6 space-y-4 animate-in zoom-in-95 duration-150">
+                  <div className="flex items-center gap-3">
+                    <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 shrink-0">
+                      <AlertTriangle className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="font-['Outfit'] font-bold text-base text-slate-900">
+                        ¿Eliminar cuenta de usuario?
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Esta acción revocará de inmediato los accesos a Aurora POS
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Profile Card Preview */}
+                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center gap-3">
+                    <img
+                      src={userToDelete.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
+                      alt={userToDelete.name}
+                      className="w-12 h-12 rounded-full object-cover border-2 border-slate-300 shrink-0"
+                      referrerPolicy="no-referrer"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-bold text-sm text-slate-900 truncate">
+                          {userToDelete.name}
+                        </p>
+                        <span className="text-[10px] font-bold px-2 py-0.5 bg-red-100 text-red-700 rounded-full uppercase">
+                          {userToDelete.role}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        Alias: <strong>@{userToDelete.username}</strong>
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        PIN: <span className="font-mono font-bold text-slate-700">{userToDelete.pin}</span> • {userToDelete.permissions?.length || 0} módulos autorizados
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    ¿Estás seguro de que deseas eliminar permanentemente a <strong>{userToDelete.name}</strong>? Este usuario no podrá volver a ingresar al sistema con su PIN en ningún punto de venta ni comanda táctil.
+                  </p>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setUserToDelete(null)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      id="btn-confirm-delete-user"
+                      type="button"
+                      onClick={handleDeleteUserConfirm}
+                      className="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white shadow-sm transition-colors flex items-center gap-1.5"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Eliminar Cuenta Definitivamente</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

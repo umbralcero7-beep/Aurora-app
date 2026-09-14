@@ -400,56 +400,75 @@ export const PosModule: React.FC = () => {
               })}
             </div>
 
-            {/* Catalog Grid */}
+            {/* Catalog Grid (Touch-First Direct Selection) */}
             <div className="flex-1 overflow-y-auto pr-1 custom-scrollbar min-h-0">
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-3.5">
-                {filteredMenu.map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-3.5 rounded-2xl bg-white border border-[#5D8AA8]/40 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group hover:border-[#D9784D]"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2 mb-1.5">
-                        <span className="font-mono text-[10px] font-bold text-[#5D8AA8] bg-[#5D8AA8]/10 px-1.5 py-0.5 rounded">
-                          {item.code}
-                        </span>
-                        <span className="text-[10px] uppercase font-bold text-slate-600">
-                          {item.station.replace('_', ' ')}
-                        </span>
-                      </div>
-                      <h4 className="font-['Outfit'] font-bold text-sm text-[#0E4D82] line-clamp-2 group-hover:text-[#D9784D] transition-colors min-h-[2.5rem]">
-                        {item.name}
-                      </h4>
-                      <p className="text-[11px] text-slate-600 line-clamp-2 mt-1 leading-snug">
-                        {item.description}
-                      </p>
-                    </div>
+                {filteredMenu.map((item) => {
+                  const itemsInCart = cartItems.filter((ci) => ci.menuItemId === item.id);
+                  const totalInCart = itemsInCart.reduce((sum, ci) => sum + ci.quantity, 0);
 
-                    <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-sm font-extrabold text-[#0E4D82]">
-                        ${(item.price ?? 0).toLocaleString()}
-                      </span>
-                      <div className="flex items-center gap-1.5">
+                  return (
+                    <div
+                      key={item.id}
+                      role="button"
+                      tabIndex={0}
+                      id={`product-card-${item.id}`}
+                      onClick={() => addToCart(item)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          addToCart(item);
+                        }
+                      }}
+                      className={`p-4 rounded-2xl bg-white border text-left cursor-pointer transition-all duration-150 select-none flex flex-col justify-between group active:scale-[0.98] ${
+                        totalInCart > 0
+                          ? 'border-[#D9784D] shadow-md ring-2 ring-[#D9784D]/25 bg-gradient-to-b from-white to-[#D9784D]/5'
+                          : 'border-[#5D8AA8]/30 shadow-sm hover:shadow-md hover:border-[#D9784D]'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <span className="font-mono text-[10px] font-bold text-[#5D8AA8] bg-[#5D8AA8]/10 px-1.5 py-0.5 rounded">
+                            {item.code}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {totalInCart > 0 && (
+                              <span className="text-[10px] font-extrabold bg-[#D9784D] text-white px-2 py-0.5 rounded-full shadow-sm">
+                                {totalInCart} en orden
+                              </span>
+                            )}
+                            <span className="text-[10px] uppercase font-bold text-slate-500">
+                              {item.station.replace('_', ' ')}
+                            </span>
+                          </div>
+                        </div>
+                        <h4 className="font-['Outfit'] font-bold text-sm text-[#0E4D82] line-clamp-2 group-hover:text-[#D9784D] transition-colors min-h-[2.5rem]">
+                          {item.name}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 line-clamp-2 mt-1 leading-snug">
+                          {item.description}
+                        </p>
+                      </div>
+
+                      <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
+                        <span className="text-base font-extrabold text-[#0E4D82] group-hover:text-[#D9784D] transition-colors">
+                          ${(item.price ?? 0).toLocaleString()} COP
+                        </span>
                         <button
-                          onClick={() => setItemNoteModal({ item, note: '' })}
-                          className="px-2 py-2 rounded-lg bg-[#EBE6D8]/60 hover:bg-[#5D8AA8]/20 text-[#0E4D82] text-[11px] font-semibold"
-                          title="Agregar nota para cocina"
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setItemNoteModal({ item, note: '' });
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#EBE6D8]/60 hover:bg-[#5D8AA8]/20 text-[#0E4D82] text-[11px] font-semibold transition-colors flex items-center gap-1"
+                          title="Agregar nota o especificación para cocina"
                         >
-                          Nota
-                        </button>
-                        <button
-                          id={`btn-add-item-${item.id}`}
-                          onClick={() => addToCart(item)}
-                          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0E4D82] hover:bg-[#D9784D] text-white text-xs font-bold shadow-sm transition-all active:scale-95"
-                          style={{ minHeight: '44px', minWidth: '44px' }}
-                        >
-                          <Plus className="w-4 h-4" />
-                          <span>Agregar</span>
+                          <span>Nota</span>
                         </button>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>

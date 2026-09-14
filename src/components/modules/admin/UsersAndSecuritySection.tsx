@@ -31,7 +31,7 @@ import {
 import { sounds } from '../../../utils/audio';
 
 const ROLE_CONFIG: Record<
-  'superadmin' | 'admin' | 'cajero' | 'mesero' | 'cocinero',
+  UserRole,
   { label: string; desc: string; badgeBg: string; badgeText: string; defaultPin: string }
 > = {
   superadmin: {
@@ -47,6 +47,13 @@ const ROLE_CONFIG: Record<
     badgeBg: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     badgeText: 'Administrador',
     defaultPin: '4321'
+  },
+  contador: {
+    label: 'Contador / Auditor Fiscal & Costos',
+    desc: 'Auditoría DIAN, informes Z, P&L, balance, gestión de inventarios, compras y costeo',
+    badgeBg: 'bg-teal-100 text-teal-800 border-teal-200',
+    badgeText: 'Contador / Auditor',
+    defaultPin: '7788'
   },
   cajero: {
     label: 'Cajero Principal',
@@ -68,6 +75,13 @@ const ROLE_CONFIG: Record<
     badgeBg: 'bg-rose-100 text-rose-800 border-rose-200',
     badgeText: 'Cocina',
     defaultPin: '9988'
+  },
+  repartidor: {
+    label: 'Repartidor / Motorizado',
+    desc: 'Despacho de pedidos a domicilio, liquidación de entregas y control de ruta',
+    badgeBg: 'bg-orange-100 text-orange-800 border-orange-200',
+    badgeText: 'Repartidor',
+    defaultPin: '5544'
   }
 };
 
@@ -136,6 +150,9 @@ export const UsersAndSecuritySection: React.FC = () => {
   const [totpCodeInput, setTotpCodeInput] = useState<string>('');
   const [totpVerificationSuccess, setTotpVerificationSuccess] = useState<boolean>(false);
   const [copiedSecret, setCopiedSecret] = useState<boolean>(false);
+
+  // User Deletion In-App Modal State
+  const [userToDelete, setUserToDelete] = useState<User | null>(null);
 
   // Filter users
   const [roleFilter, setRoleFilter] = useState<string>('all');
@@ -404,20 +421,34 @@ export const UsersAndSecuritySection: React.FC = () => {
               />
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto">
-              <span className="text-[11px] font-bold text-[#0E4D82]/70 mr-1">Rol:</span>
-              {(['all', 'admin', 'cajero', 'mesero', 'cocinero'] as const).map(roleKey => (
+            <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+              <span className="text-[11px] font-bold text-[#0E4D82]/70 mr-1 shrink-0">Rol:</span>
+              {(['all', 'admin', 'contador', 'cajero', 'mesero', 'cocinero', 'repartidor'] as const).map(roleKey => (
                 <button
                   key={roleKey}
                   type="button"
                   onClick={() => setRoleFilter(roleKey)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 ${
                     roleFilter === roleKey
                       ? 'bg-[#0E4D82] text-white'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
-                  {roleKey === 'all' ? 'Todos' : roleKey === 'cocinero' ? 'Cocina' : roleKey}
+                  {roleKey === 'all'
+                    ? 'Todos'
+                    : roleKey === 'contador'
+                    ? 'Contador / Auditor'
+                    : roleKey === 'cocinero'
+                    ? 'Cocina'
+                    : roleKey === 'repartidor'
+                    ? 'Repartidor'
+                    : roleKey === 'admin'
+                    ? 'Administrador'
+                    : roleKey === 'cajero'
+                    ? 'Cajero'
+                    : roleKey === 'mesero'
+                    ? 'Mesero'
+                    : roleKey}
                 </button>
               ))}
             </div>
@@ -568,17 +599,27 @@ export const UsersAndSecuritySection: React.FC = () => {
                             >
                               <Edit3 className="w-4 h-4" />
                             </button>
-                            {user.id !== currentUser?.id && user.role !== 'superadmin' && (
+                            {user.id === currentUser?.id ? (
+                              <span
+                                className="text-[10px] text-slate-400 font-semibold px-2 py-0.5 rounded bg-slate-100"
+                                title="Tu sesión está activa"
+                              >
+                                Activo
+                              </span>
+                            ) : users.length <= 1 ? (
+                              <span
+                                className="text-[10px] text-slate-400 font-semibold px-2 py-0.5 rounded bg-slate-100"
+                                title="Debe existir al menos un usuario"
+                              >
+                                Único
+                              </span>
+                            ) : (
                               <button
                                 id={`btn-delete-user-${user.id}`}
                                 type="button"
-                                onClick={() => {
-                                  if (confirm(`¿Estás seguro de desvincular a ${user.name}?`)) {
-                                    deleteUser(user.id);
-                                  }
-                                }}
+                                onClick={() => setUserToDelete(user)}
                                 className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
-                                title="Eliminar usuario"
+                                title={`Eliminar usuario ${user.name}`}
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -894,8 +935,8 @@ export const UsersAndSecuritySection: React.FC = () => {
                 <label className="block text-xs font-bold text-[#0E4D82] mb-1">
                   Rol Operativo Asignado *
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['admin', 'cajero', 'mesero', 'cocinero'] as const).map(roleKey => {
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {(['admin', 'contador', 'cajero', 'mesero', 'cocinero', 'repartidor'] as const).map(roleKey => {
                     const meta = ROLE_CONFIG[roleKey];
                     const isSelected = formData.role === roleKey;
                     return (
@@ -1250,6 +1291,79 @@ export const UsersAndSecuritySection: React.FC = () => {
                   <span>¡Llave 2FA vinculada correctamente para {target2FaUser.name}!</span>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* In-App Confirmation Modal: Delete User */}
+      {userToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl border border-red-200 w-full max-w-md p-6 space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3">
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 shrink-0">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-['Outfit'] font-bold text-base text-slate-900">
+                  ¿Eliminar cuenta de usuario?
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Esta acción revocará todo acceso a Aurora POS
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center gap-3">
+              <img
+                src={userToDelete.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
+                alt={userToDelete.name}
+                className="w-12 h-12 rounded-full object-cover border-2 border-slate-300 shrink-0"
+                referrerPolicy="no-referrer"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="font-bold text-sm text-slate-900 truncate">
+                    {userToDelete.name}
+                  </p>
+                  <span className="text-[10px] font-bold px-2 py-0.5 bg-red-100 text-red-700 rounded-full uppercase">
+                    {userToDelete.role}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Alias: <strong>@{userToDelete.username}</strong>
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  PIN: <span className="font-mono font-bold text-slate-700">{userToDelete.pin}</span> • {userToDelete.permissions?.length || 0} módulos autorizados
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              ¿Estás seguro de que deseas eliminar la cuenta de <strong>{userToDelete.name}</strong>? Se desvinculará de la plantilla y no podrá volver a ingresar al sistema.
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setUserToDelete(null)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                id="btn-confirm-delete-user-admin"
+                type="button"
+                onClick={() => {
+                  deleteUser(userToDelete.id);
+                  setUserToDelete(null);
+                  sounds.playSuccess();
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white shadow-sm transition-colors flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Eliminar Cuenta Definitivamente</span>
+              </button>
             </div>
           </div>
         </div>

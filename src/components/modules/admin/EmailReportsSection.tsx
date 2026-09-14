@@ -254,9 +254,8 @@ export const EmailReportsSection: React.FC = () => {
                     id={`btn-delete-recipient-${recipient.id}`}
                     type="button"
                     onClick={() => {
-                      if (confirm(`¿Eliminar a ${recipient.name} de la lista de envíos automáticos?`)) {
-                        deleteEmailRecipient(recipient.id);
-                      }
+                      deleteEmailRecipient(recipient.id);
+                      sounds.playSuccess();
                     }}
                     className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
                     title="Eliminar destinatario"

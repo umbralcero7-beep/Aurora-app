@@ -15,10 +15,10 @@ import {
 import { sounds } from '../../utils/audio';
 
 export const LoginScreen: React.FC = () => {
-  const { loginWithCredentials, quickLogin, users } = useAurora();
+  const { loginWithCredentials } = useAurora();
 
-  // Minimalist Login Form State: Strictly Email & Password (Empty by default, no hardcoded PIN 1234)
-  const [email, setEmail] = useState<string>('mariana.gerencia@auroragastro.co');
+  // Minimalist Login Form State: Strictly Email & Password (Empty by default, requiring intentional authentication)
+  const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -180,37 +180,6 @@ export const LoginScreen: React.FC = () => {
             <p className="text-[10px] text-slate-500 mt-2">
               ¿Nuevo establecimiento? Configura tu sede, módulos y resolución DIAN en minutos.
             </p>
-          </div>
-
-          {/* Controlled Demo Credentials for Testing (Operational Roles Only, SuperAdmin excluded) */}
-          <div className="pt-1">
-            <div className="text-[11px] text-slate-400 font-medium mb-1.5 text-center flex items-center justify-center gap-1.5">
-              <span>Cargar credenciales de demostración operativa:</span>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {users.filter(u => u.role !== 'superadmin').slice(0, 4).map(u => (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => {
-                    sounds.playBeep(800, 0.04);
-                    setEmail(u.email);
-                    setPassword(u.pin);
-                    setAuthError(null);
-                  }}
-                  className="p-2 rounded-xl bg-slate-950/60 hover:bg-slate-800 border border-slate-800/60 text-left transition-colors flex items-center gap-2 group"
-                >
-                  <img src={u.avatar} alt={u.name} className="w-6 h-6 rounded-full object-cover shrink-0" />
-                  <div className="truncate flex-1 min-w-0">
-                    <div className="text-xs font-bold text-slate-200 truncate group-hover:text-amber-400 transition-colors">{u.name}</div>
-                    <div className="text-[10px] text-slate-400 truncate capitalize">{u.roleLabel.split('&')[0]}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-            <div className="mt-2 text-center text-[10px] text-slate-500">
-              Módulo SuperAdmin protegido por protocolo de elevación y 2FA.
-            </div>
           </div>
         </div>
       </main>

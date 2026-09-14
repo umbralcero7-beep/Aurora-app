@@ -23,7 +23,10 @@ import {
   Search,
   UserPlus,
   AlertTriangle,
-  Receipt
+  Receipt,
+  Trash2,
+  X,
+  ChevronRight
 } from 'lucide-react';
 import { sounds } from '../../utils/audio';
 import confetti from 'canvas-confetti';
@@ -40,16 +43,12 @@ const COMMON_MODIFIERS = [
   'Para llevar'
 ];
 
-const QUICK_GUEST_PRESETS = [1, 2, 3, 4, 5, 6, 8, 10];
-
 export const WaiterOrdersModule: React.FC = () => {
   const {
     tables,
     menu,
-    updateTableStatus,
     updateTableGuestsCount,
     activeShift,
-    triggerLiveEvent,
     sendComandaToKitchen,
     parkedOrders
   } = useAurora();
@@ -59,9 +58,13 @@ export const WaiterOrdersModule: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [isSending, setIsSending] = useState(false);
   const [activeItemForNotes, setActiveItemForNotes] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'menu' | 'floor_plan'>('menu');
-  const [selectedZoneFilter, setSelectedZoneFilter] = useState<string>('all');
   const [menuSearch, setMenuSearch] = useState<string>('');
+
+  // Compact Popovers & Drawer States
+  const [isEditingGuests, setIsEditingGuests] = useState<boolean>(false);
+  const [isTableSelectorOpen, setIsTableSelectorOpen] = useState<boolean>(false);
+  const [isComandaDrawerOpen, setIsComandaDrawerOpen] = useState<boolean>(false);
+  const [selectedZoneFilter, setSelectedZoneFilter] = useState<string>('all');
 
   // Selected table reference synced from global state
   const selectedTable = tables.find(t => t.id === selectedTableId) || tables[0];
@@ -123,19 +126,18 @@ export const WaiterOrdersModule: React.FC = () => {
       setWaiterCart([]);
       setIsSending(false);
       setActiveItemForNotes(null);
+      setIsComandaDrawerOpen(false);
       confetti({
-        particleCount: 35,
-        spread: 60,
+        particleCount: 40,
+        spread: 70,
         origin: { y: 0.65 }
       });
     }, 450);
   };
 
   const cartTotal = waiterCart.reduce((acc, it) => acc + (it.item.price || 0) * (it.quantity || 1), 0);
+  const totalItemsCount = waiterCart.reduce((acc, it) => acc + (it.quantity || 1), 0);
   const averagePerGuest = Math.round(cartTotal / Math.max(1, currentGuests));
-
-  // Filtered tables for floor plan view
-  const filteredTables = tables.filter(t => selectedZoneFilter === 'all' || t.zone === selectedZoneFilter);
 
   // Filtered menu items
   const filteredMenu = menu.filter(m => {
@@ -146,270 +148,580 @@ export const WaiterOrdersModule: React.FC = () => {
     return matchesCat && matchesSearch;
   });
 
-  const isCapacityExceeded = currentGuests > selectedTable.capacity;
+  // Filtered tables for the switcher modal
+  const filteredTables = tables.filter(t => selectedZoneFilter === 'all' || t.zone === selectedZoneFilter);
 
   return (
-    <div className="h-full flex flex-col lg:flex-row gap-4 p-3 md:p-5 overflow-hidden select-none bg-[#EBE6D8]">
-      {/* Left Column: Table Info, Comensales Counter & Menu / Floor Plan */}
-      <div className="flex-1 flex flex-col gap-3.5 min-w-0">
-        {/* Waiter Terminal Header */}
-        <div className="bg-white p-3.5 md:p-4 rounded-2xl shadow-sm border border-[#5D8AA8]/40 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-[#0E4D82] text-white shadow-sm">
-              <TabletSmartphone className="w-5 h-5" />
+    <div className="h-full w-full flex flex-col bg-[#EBE6D8] overflow-y-auto overscroll-contain select-none relative custom-scrollbar touch-manipulation">
+      {/* 1. STICKY TOP CONTROLS: Compact Mesa Context, Horizontal Categories & Sticky Search */}
+      <div className="sticky top-0 z-20 bg-[#EBE6D8]/95 backdrop-blur-md border-b border-[#5D8AA8]/30 shadow-xs">
+        {/* Compact Table Header Bar (Mesa 01 · 3/4 pax | Cambiar mesa) */}
+        <div className="order-context px-3.5 py-2 flex items-center justify-between border-b border-[#5D8AA8]/20 bg-white/80">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-['Outfit'] font-black text-sm text-[#0E4D82] truncate">
+                {selectedTable.name}
+              </span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase shrink-0 ${
+                selectedTable.status === 'available'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : selectedTable.status === 'occupied'
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-blue-100 text-blue-800'
+              }`}>
+                {selectedTable.status === 'available' ? 'Libre' : selectedTable.status === 'occupied' ? 'Ocupada' : 'Cuenta'}
+              </span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-['Outfit'] font-bold text-base text-[#0E4D82]">
-                  Terminal Móvil de Comandas
-                </h2>
-                <span className="text-[10px] font-bold px-2 py-0.5 bg-[#0E4D82]/10 text-[#0E4D82] rounded-full border border-[#0E4D82]/20">
-                  Meseros
-                </span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-500 mt-0.5">
-                <span>Mesero: <strong className="text-[#0E4D82]">{activeShift?.waiterName || 'Mateo Gómez'}</strong></span>
-                <span className="inline-flex items-center gap-1 text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 text-[10px]">
-                  <Radio className="w-3 h-3 animate-pulse text-emerald-500" />
-                  <span>Tokio WS (3ms)</span>
-                </span>
-              </div>
-            </div>
+
+            <span className="text-slate-300 text-xs">·</span>
+
+            {/* Quick Guest Count Pill / Toggle */}
+            <button
+              type="button"
+              id="btn-toggle-guests"
+              onClick={() => setIsEditingGuests(!isEditingGuests)}
+              className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#0E4D82]/10 hover:bg-[#0E4D82]/20 text-[#0E4D82] text-xs font-bold transition-colors shrink-0"
+              title="Tocar para editar comensales"
+            >
+              <Users className="w-3.5 h-3.5 text-[#0E4D82]" />
+              <span>{currentGuests}/{selectedTable.capacity} pax</span>
+            </button>
           </div>
 
-          {/* Mode Switcher & Table Quick Select */}
-          <div className="flex items-center gap-2 max-w-full min-w-0 flex-wrap sm:flex-nowrap">
-            <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
-              <button
-                id="btn-view-menu"
-                onClick={() => setViewMode('menu')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  viewMode === 'menu'
-                    ? 'bg-white text-[#0E4D82] shadow-xs'
-                    : 'text-slate-600 hover:text-[#0E4D82]'
-                }`}
-              >
-                <Utensils className="w-3.5 h-3.5" />
-                <span>Tomar Pedido</span>
-              </button>
-              <button
-                id="btn-view-floor-plan"
-                onClick={() => setViewMode('floor_plan')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  viewMode === 'floor_plan'
-                    ? 'bg-[#0E4D82] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-[#0E4D82]'
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                <span>Salón & Comensales</span>
-              </button>
-            </div>
-
-            {/* Quick Table Selector with robust flex & truncate */}
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-[#5D8AA8]/40 rounded-xl px-2.5 py-1 min-w-0 max-w-[180px] sm:max-w-xs shrink">
-              <span className="text-[11px] font-bold text-slate-500 shrink-0">Mesa:</span>
-              <select
-                value={selectedTable.id}
-                onChange={(e) => setSelectedTableId(e.target.value)}
-                className="bg-transparent font-extrabold text-xs text-[#0E4D82] focus:outline-hidden cursor-pointer max-w-[140px] sm:max-w-[200px] truncate block min-w-0"
-                title={`${selectedTable.name} (${selectedTable.zone.replace('_', ' ')})`}
-              >
-                {tables.map(t => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.zone.replace('_', ' ')}) • 👥 {t.guestsCount || (t.status === 'occupied' ? 2 : 0)} pax
-                  </option>
-                ))}
-              </select>
-            </div>
+          {/* Cambiar Mesa Button */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              id="btn-change-table"
+              onClick={() => setIsTableSelectorOpen(true)}
+              className="px-2.5 py-1 rounded-lg bg-[#0E4D82] hover:bg-[#0E4D82]/90 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1 active:scale-95"
+            >
+              <span>Cambiar mesa</span>
+            </button>
           </div>
         </div>
 
-        {/* CONTADOR DE COMENSALES (Guest Counter Widget) */}
-        <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-[#5D8AA8]/40 flex flex-col md:flex-row md:items-center justify-between gap-3 min-w-0">
-          {/* Table info & Capacity indicator */}
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className={`p-2.5 rounded-xl flex items-center justify-center shrink-0 ${
-              isCapacityExceeded 
-                ? 'bg-amber-500 text-white shadow-sm animate-pulse' 
-                : 'bg-[#0E4D82] text-white'
-            }`}>
-              <Users className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
-                <span 
-                  className="font-['Outfit'] font-black text-sm text-[#0E4D82] max-w-[140px] sm:max-w-[200px] truncate block"
-                  title={`${selectedTable.name} (${selectedTable.zone.replace('_', ' ').toUpperCase()})`}
+        {/* Inline Guest Stepper (Opens when tapping pax pill) */}
+        {isEditingGuests && (
+          <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 animate-in slide-in-from-top-2 duration-150">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-slate-600">Comensales:</span>
+              <div className="flex items-center bg-white border border-slate-300 rounded-lg p-0.5 shadow-xs">
+                <button
+                  type="button"
+                  onClick={() => handleUpdateGuests(currentGuests - 1)}
+                  disabled={currentGuests <= 1}
+                  className="w-7 h-7 rounded bg-slate-100 text-slate-700 flex items-center justify-center hover:bg-slate-200 disabled:opacity-30"
+                  title="Disminuir comensal"
                 >
-                  {selectedTable.name} ({selectedTable.zone.replace('_', ' ').toUpperCase()})
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className="w-8 text-center font-mono font-bold text-xs text-[#0E4D82]">
+                  {currentGuests}
                 </span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
-                  selectedTable.status === 'available'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : selectedTable.status === 'occupied'
-                    ? 'bg-amber-100 text-amber-800'
-                    : 'bg-blue-100 text-blue-800'
-                }`}>
-                  {selectedTable.status === 'available' ? '🟢 Libre' : selectedTable.status === 'occupied' ? '🟠 Ocupada' : '🔵 Cuenta'}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5 min-w-0">
-                <span className="shrink-0">Capacidad: <strong>{selectedTable.capacity} Pax</strong></span>
-                {isCapacityExceeded ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 bg-amber-50 px-2 py-0.2 rounded border border-amber-200 truncate">
-                    <AlertTriangle className="w-3 h-3 text-amber-500 shrink-0" />
-                    Excede capacidad
-                  </span>
-                ) : (
-                  <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.2 rounded border border-emerald-200 truncate">
-                    {currentGuests} / {selectedTable.capacity} personas
-                  </span>
-                )}
+                <button
+                  type="button"
+                  onClick={() => handleUpdateGuests(currentGuests + 1)}
+                  className="w-7 h-7 rounded bg-[#0E4D82] text-white flex items-center justify-center hover:bg-[#0E4D82]/90"
+                  title="Aumentar comensal"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
-          </div>
 
-          {/* Stepper controls & Presets */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center bg-slate-50 border-2 border-[#0E4D82]/20 rounded-xl p-1 shadow-inner">
-              <span className="text-[10px] uppercase font-bold text-slate-500 px-2">Comensales:</span>
+            {/* Quick Pax Presets */}
+            <div className="flex items-center gap-1">
+              {[1, 2, 3, 4, 6, 8].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => handleUpdateGuests(n)}
+                  className={`w-6 h-6 rounded text-[10px] font-bold font-mono transition-colors ${
+                    currentGuests === n
+                      ? 'bg-[#D9784D] text-white'
+                      : 'bg-white border text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
               <button
-                id="btn-decrement-guests"
-                onClick={() => handleUpdateGuests(currentGuests - 1)}
-                disabled={currentGuests <= 1}
-                className="w-8 h-8 rounded-lg bg-white border border-slate-300 text-[#0E4D82] font-black text-sm flex items-center justify-center hover:bg-slate-100 active:scale-95 disabled:opacity-40 shadow-xs transition-transform"
-                title="Disminuir comensal"
+                type="button"
+                onClick={() => setIsEditingGuests(false)}
+                className="ml-2 px-2.5 py-1 rounded-md bg-[#0E4D82] text-white text-[11px] font-bold"
               >
-                <Minus className="w-4 h-4" />
+                Listo
               </button>
-
-              <div className="w-14 text-center font-mono font-black text-base text-[#0E4D82] flex flex-col items-center justify-center">
-                <span>{currentGuests}</span>
-                <span className="text-[9px] font-semibold -mt-1 text-slate-400">pax</span>
-              </div>
-
-              <button
-                id="btn-increment-guests"
-                onClick={() => handleUpdateGuests(currentGuests + 1)}
-                className="w-8 h-8 rounded-lg bg-[#0E4D82] text-white font-black text-sm flex items-center justify-center hover:bg-[#0E4D82]/90 active:scale-95 shadow-xs transition-transform"
-                title="Aumentar comensal"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Quick Pax Preset Buttons */}
-            <div className="hidden sm:flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
-              <span className="text-[9px] uppercase font-bold text-slate-400 px-1">Rápido:</span>
-              {QUICK_GUEST_PRESETS.map(preset => {
-                const isSelected = currentGuests === preset;
-                return (
-                  <button
-                    key={preset}
-                    onClick={() => handleUpdateGuests(preset)}
-                    className={`w-6 h-7 rounded text-[11px] font-extrabold font-mono transition-all ${
-                      isSelected
-                        ? 'bg-[#D9784D] text-white shadow-xs scale-105'
-                        : 'bg-white text-slate-700 hover:bg-slate-200 border border-slate-200'
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Existing Open Items banner if occupied */}
-        {activeTableOrder && (
-          <div className="bg-amber-50 border border-amber-300 p-3 rounded-2xl flex items-center justify-between text-xs text-amber-900 shadow-xs">
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-amber-600" />
-              <span>
-                <strong>{selectedTable.name}</strong> tiene cuenta abierta (<strong>{activeTableOrder.orderNumber}</strong>) con {activeTableOrder.items.length} items anteriores por <strong>${(activeTableOrder.total ?? 0).toLocaleString()} COP</strong>.
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-[#0E4D82] bg-white px-2 py-0.5 rounded-md border border-amber-200">
-                👥 {currentGuests} comensales
-              </span>
-              <span className="text-[11px] font-bold text-amber-700 bg-amber-200/60 px-2 py-0.5 rounded-md">
-                Ronda Adicional
-              </span>
             </div>
           </div>
         )}
 
-        {/* VIEW 1: FLOOR PLAN / SALÓN & COMENSALES OVERVIEW */}
-        {viewMode === 'floor_plan' && (
-          <div className="flex-1 bg-white p-4 rounded-2xl border border-[#5D8AA8]/40 shadow-sm flex flex-col gap-3.5 overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-              <div>
-                <h3 className="font-['Outfit'] font-bold text-sm text-[#0E4D82] flex items-center gap-2">
-                  <LayoutGrid className="w-4 h-4 text-[#D9784D]" />
-                  <span>Distribución de Salón & Comensales por Mesa</span>
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Visualiza y modifica en tiempo real el conteo de comensales en cada mesa
-                </p>
-              </div>
+        {/* 2. Categorías Horizontales (One-Line Carousel con Desplazamiento Horizontal) */}
+        <div className="category-tabs flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap px-3.5 py-2 touch-pan-x">
+          {[
+            { id: 'all', label: 'Todos' },
+            { id: 'entradas', label: 'Entradas' },
+            { id: 'asados', label: 'Asados' },
+            { id: 'fuertes', label: 'Fuertes' },
+            { id: 'bebidas', label: 'Bebidas' },
+            { id: 'cocteles', label: 'Cócteles' },
+            { id: 'postres', label: 'Postres' }
+          ].map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setActiveCategory(cat.id)}
+              className={`category-tab flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                activeCategory === cat.id
+                  ? 'bg-[#D9784D] text-white shadow-xs'
+                  : 'bg-white text-[#0E4D82] border border-[#5D8AA8]/30 hover:bg-[#5D8AA8]/15'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
 
-              {/* Zone Filter */}
-              <div className="flex items-center gap-1.5 overflow-x-auto">
-                {[
-                  { id: 'all', label: 'Todas las Zonas' },
-                  { id: 'salon_principal', label: 'Salón Principal' },
-                  { id: 'terraza', label: 'Terraza' },
-                  { id: 'vip_lounge', label: 'VIP Lounge' },
-                  { id: 'barra', label: 'Barra' }
-                ].map(z => (
+        {/* 3. Buscador Sticky de Platos */}
+        <div className="search-container px-3.5 pb-2 pt-0.5">
+          <div className="relative w-full">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#5D8AA8]" />
+            <input
+              id="input-waiter-search"
+              type="text"
+              value={menuSearch}
+              onChange={(e) => setMenuSearch(e.target.value)}
+              placeholder="Buscar plato o código..."
+              className="w-full pl-8.5 pr-8 py-2 text-xs bg-white border border-[#5D8AA8]/40 rounded-xl text-[#0E4D82] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D9784D] shadow-2xs"
+            />
+            {menuSearch && (
+              <button
+                type="button"
+                onClick={() => setMenuSearch('')}
+                className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold px-1"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 4. LISTA DE PRODUCTOS: ÚNICO CONTENIDO CON SCROLL VERTICAL CONTROLADO */}
+      <div className="products px-3.5 py-3 pb-36 max-w-6xl mx-auto w-full">
+        {/* Existing Open Items banner if occupied */}
+        {activeTableOrder && (
+          <div className="mb-3 bg-amber-50 border border-amber-300 p-2.5 rounded-xl flex items-center justify-between text-xs text-amber-900 shadow-2xs">
+            <div className="flex items-center gap-2 truncate">
+              <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span className="truncate">
+                <strong>{selectedTable.name}</strong> tiene cuenta activa (<strong>{activeTableOrder.orderNumber}</strong>)
+              </span>
+            </div>
+            <span className="text-[10px] font-bold text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded shrink-0">
+              Ronda Adicional
+            </span>
+          </div>
+        )}
+
+        {/* Products Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {filteredMenu.map((item) => {
+            const cartEntry = waiterCart.find((p) => p.item.id === item.id);
+            const qtyInCart = cartEntry ? cartEntry.quantity : 0;
+
+            return (
+              <div
+                key={item.id}
+                className={`p-3 rounded-2xl bg-white border text-left transition-all flex flex-col justify-between select-none relative shadow-2xs group ${
+                  qtyInCart > 0
+                    ? 'border-[#D9784D] ring-2 ring-[#D9784D]/25 bg-gradient-to-r from-white to-[#D9784D]/5'
+                    : 'border-[#5D8AA8]/30 hover:border-[#D9784D]'
+                }`}
+              >
+                {/* Touch Area: Tapping body adds item quickly */}
+                <div
+                  onClick={() => handleAddItem(item)}
+                  className="cursor-pointer flex-1"
+                >
+                  <div className="flex items-start justify-between gap-2 mb-1">
+                    <span className="font-bold text-xs text-[#0E4D82] group-hover:text-[#D9784D] transition-colors leading-snug">
+                      {item.name}
+                    </span>
+                    <span className="text-[9px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded uppercase shrink-0">
+                      {item.station}
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-500 line-clamp-1 mb-2 leading-relaxed">
+                    {item.description}
+                  </p>
+
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="font-mono font-extrabold text-[#D9784D]">
+                      ${(item.price ?? 0).toLocaleString()} COP
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      · ~{item.preparationMinutes} min
+                    </span>
+                  </div>
+                </div>
+
+                {/* Card Action Controls: Stepper [−] X [+] or explicit [+] button */}
+                <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between">
                   <button
-                    key={z.id}
-                    onClick={() => setSelectedZoneFilter(z.id)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
-                      selectedZoneFilter === z.id
-                        ? 'bg-[#0E4D82] text-white shadow-xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveItemForNotes(activeItemForNotes === item.id ? null : item.id);
+                    }}
+                    className="px-2 py-1 rounded-md text-[10px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors"
                   >
-                    {z.label}
+                    {cartEntry?.notes ? '📝 Nota lista' : '+ Nota'}
                   </button>
-                ))}
+
+                  {qtyInCart > 0 ? (
+                    <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-300">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleUpdateQty(item.id, -1);
+                        }}
+                        className="w-7 h-7 rounded bg-white text-slate-700 flex items-center justify-center hover:bg-slate-200 active:scale-95 shadow-2xs font-bold text-xs"
+                        title="Restar 1"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="w-6 text-center font-mono font-black text-xs text-[#0E4D82]">
+                        {qtyInCart}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAddItem(item);
+                        }}
+                        className="w-7 h-7 rounded bg-[#D9784D] text-white flex items-center justify-center hover:bg-[#D9784D]/90 active:scale-95 shadow-2xs font-bold text-xs"
+                        title="Sumar 1"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleAddItem(item)}
+                      className="w-8 h-8 rounded-xl bg-[#0E4D82] hover:bg-[#D9784D] text-white flex items-center justify-center shadow-xs transition-all active:scale-95"
+                      title="Agregar a la comanda"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Modifiers & Quick Notes Input */}
+                {activeItemForNotes === item.id && (
+                  <div className="mt-2 pt-2 border-t border-slate-200 animate-in fade-in duration-150">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase mb-1 block">
+                      Modificadores para cocina:
+                    </span>
+                    <div className="flex flex-wrap gap-1 mb-2">
+                      {COMMON_MODIFIERS.map((mod) => {
+                        const isSelected = cartEntry?.notes.includes(mod);
+                        return (
+                          <button
+                            key={mod}
+                            type="button"
+                            onClick={() => {
+                              if (!cartEntry) {
+                                handleAddItem(item);
+                              }
+                              handleAddModifier(item.id, mod);
+                            }}
+                            className={`text-[9px] px-1.5 py-0.5 rounded-md font-semibold transition-all ${
+                              isSelected
+                                ? 'bg-[#0E4D82] text-white shadow-2xs'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                          >
+                            {mod}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Instrucción especial para cocina..."
+                      value={cartEntry?.notes || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (!cartEntry) {
+                          handleAddItem(item);
+                        }
+                        setWaiterCart(prev => prev.map(p => p.item.id === item.id ? { ...p, notes: val } : p));
+                      }}
+                      className="w-full px-2 py-1 text-[11px] bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-[#D9784D]"
+                    />
+                  </div>
+                )}
               </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 5. BARRA INFERIOR FIJA: 3 productos · $42.000 | Ver comanda */}
+      <div className="order-footer fixed bottom-14 md:bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#5D8AA8]/30 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] px-4 py-2.5">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-mono font-extrabold text-xs text-[#0E4D82]">
+                {totalItemsCount} {totalItemsCount === 1 ? 'producto' : 'productos'}
+              </span>
+              <span className="text-slate-300">·</span>
+              <span className="font-mono font-extrabold text-sm text-[#D9784D]">
+                ${cartTotal.toLocaleString()} COP
+              </span>
+            </div>
+            <p className="text-[10px] text-slate-500">
+              {selectedTable.name} · {currentGuests} {currentGuests === 1 ? 'comensal' : 'comensales'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            id="btn-open-comanda"
+            onClick={() => setIsComandaDrawerOpen(true)}
+            disabled={waiterCart.length === 0}
+            className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-md active:scale-95 ${
+              waiterCart.length > 0
+                ? 'bg-[#D9784D] hover:bg-[#D9784D]/90 text-white shadow-[#D9784D]/25'
+                : 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+            }`}
+          >
+            <Utensils className="w-4 h-4" />
+            <span>Ver comanda</span>
+            {totalItemsCount > 0 && (
+              <span className="w-5 h-5 rounded-full bg-white text-[#D9784D] font-mono text-[10px] font-black flex items-center justify-center">
+                {totalItemsCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* 6. MODAL BOTTOM SHEET: Resumen de Comanda & Transmisión a Cocina KDS */}
+      {isComandaDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-[#5D8AA8]/40 w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-4 duration-200">
+            {/* Drawer Header */}
+            <div className="p-4 bg-[#0E4D82] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Utensils className="w-5 h-5 text-[#D9784D]" />
+                <div>
+                  <h3 className="font-['Outfit'] font-bold text-sm text-white">
+                    Comanda {selectedTable.name}
+                  </h3>
+                  <p className="text-[10px] text-[#EBE6D8]/80">
+                    Mesero: {activeShift?.waiterName || 'Mateo Gómez'} · 👥 {currentGuests} Pax
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsComandaDrawerOpen(false)}
+                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+                title="Cerrar comanda"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Comanda Items List */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-2.5 custom-scrollbar min-h-0">
+              {waiterCart.length === 0 ? (
+                <div className="text-center py-10 text-slate-400">
+                  <p className="text-xs">No hay productos en la comanda</p>
+                </div>
+              ) : (
+                waiterCart.map((it) => (
+                  <div
+                    key={it.item.id}
+                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1 min-w-0 pr-2">
+                        <h5 className="font-bold text-xs text-[#0E4D82] truncate">{it.item.name}</h5>
+                        <span className="text-[10px] font-mono text-[#D9784D] font-bold">
+                          ${((it.item.price || 0) * (it.quantity || 1)).toLocaleString()} COP
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1 bg-white border border-slate-300 rounded-lg p-0.5 shadow-2xs">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateQty(it.item.id, -1)}
+                          className="p-1 text-slate-600 hover:bg-slate-100 rounded"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="w-5 text-center text-xs font-extrabold text-[#0E4D82] font-mono">
+                          {it.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateQty(it.item.id, 1)}
+                          className="p-1 text-slate-600 hover:bg-slate-100 rounded"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Modifiers Pill Display */}
+                    {it.notes && (
+                      <p className="text-[10px] text-[#D9784D] font-semibold italic bg-amber-50 p-1.5 rounded border border-amber-200">
+                        📝 {it.notes}
+                      </p>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Drawer Summary & Action Buttons */}
+            <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-3">
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-slate-500 font-bold">Total Comanda:</span>
+                <span className="font-mono font-black text-base text-[#0E4D82]">
+                  ${cartTotal.toLocaleString()} COP
+                </span>
+              </div>
+              {cartTotal > 0 && (
+                <div className="flex justify-between items-center text-[11px] text-slate-500 pt-1 border-t border-slate-200">
+                  <span className="flex items-center gap-1">
+                    <Users className="w-3 h-3 text-[#D9784D]" /> Promedio ({currentGuests} pax):
+                  </span>
+                  <span className="font-mono font-bold text-[#D9784D]">
+                    ${averagePerGuest.toLocaleString()} COP / pax
+                  </span>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsComandaDrawerOpen(false)}
+                  className="px-3.5 py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition-colors"
+                >
+                  Seguir pidiendo
+                </button>
+                <button
+                  type="button"
+                  id="btn-send-kds"
+                  onClick={handleSendComanda}
+                  disabled={waiterCart.length === 0 || isSending}
+                  className="flex-1 py-3 rounded-xl bg-[#D9784D] hover:bg-[#D9784D]/90 text-white font-bold text-xs shadow-lg shadow-[#D9784D]/25 transition-transform active:scale-95 disabled:opacity-40 flex items-center justify-center gap-2"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>
+                    {isSending
+                      ? 'Transmitiendo a Cocina...'
+                      : `Enviar Comanda (${currentGuests} Pax) a KDS`}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 7. MODAL SELECTOR DE MESA ("Cambiar mesa") */}
+      {isTableSelectorOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl shadow-2xl border border-[#5D8AA8]/40 w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <div className="p-4 bg-[#0E4D82] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <LayoutGrid className="w-5 h-5 text-[#D9784D]" />
+                <div>
+                  <h3 className="font-['Outfit'] font-bold text-sm text-white">
+                    Seleccionar Mesa de Atención
+                  </h3>
+                  <p className="text-[10px] text-[#EBE6D8]/80">
+                    Toca la mesa para cambiar la comanda activa
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTableSelectorOpen(false)}
+                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Zone filter tabs */}
+            <div className="p-3 border-b border-slate-200 bg-slate-50 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {[
+                { id: 'all', label: 'Todas las Zonas' },
+                { id: 'salon_principal', label: 'Salón Principal' },
+                { id: 'terraza', label: 'Terraza' },
+                { id: 'vip_lounge', label: 'VIP Lounge' },
+                { id: 'barra', label: 'Barra' }
+              ].map(z => (
+                <button
+                  key={z.id}
+                  type="button"
+                  onClick={() => setSelectedZoneFilter(z.id)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+                    selectedZoneFilter === z.id
+                      ? 'bg-[#0E4D82] text-white shadow-xs'
+                      : 'bg-white border text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {z.label}
+                </button>
+              ))}
             </div>
 
             {/* Tables Grid */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 min-h-0">
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div className="flex-1 overflow-y-auto p-4 custom-scrollbar min-h-0">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {filteredTables.map(t => {
                   const isCurrent = t.id === selectedTable.id;
                   const tGuests = t.guestsCount || (t.status === 'occupied' ? 2 : 0);
-                  const isExceeded = tGuests > t.capacity;
 
                   return (
-                    <div
+                    <button
                       key={t.id}
-                      className={`p-3.5 rounded-2xl border-2 transition-all flex flex-col justify-between gap-3 ${
+                      type="button"
+                      onClick={() => {
+                        sounds.playBeep(800, 0.04);
+                        setSelectedTableId(t.id);
+                        setIsTableSelectorOpen(false);
+                      }}
+                      className={`p-3 rounded-2xl border-2 text-left transition-all flex flex-col justify-between gap-2 active:scale-95 ${
                         isCurrent
-                          ? 'border-[#D9784D] bg-[#D9784D]/5 ring-2 ring-[#D9784D]/20 shadow-md'
+                          ? 'border-[#D9784D] bg-[#D9784D]/10 ring-2 ring-[#D9784D]/25'
                           : t.status === 'occupied'
-                          ? 'border-amber-300 bg-amber-50/40 hover:border-amber-400'
-                          : 'border-slate-200 bg-slate-50/80 hover:border-slate-300'
+                          ? 'border-amber-300 bg-amber-50/50 hover:border-amber-400'
+                          : 'border-slate-200 bg-slate-50 hover:border-[#5D8AA8]'
                       }`}
                     >
-                      {/* Top row */}
-                      <div className="flex items-start justify-between">
+                      <div className="flex items-start justify-between w-full">
                         <div>
-                          <span className="font-['Outfit'] font-black text-sm text-[#0E4D82]">
+                          <span className="font-['Outfit'] font-black text-sm text-[#0E4D82] block">
                             {t.name}
                           </span>
-                          <p className="text-[10px] text-slate-400 uppercase font-semibold">
+                          <span className="text-[10px] text-slate-400 uppercase font-semibold">
                             {t.zone.replace('_', ' ')}
-                          </p>
+                          </span>
                         </div>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
                           t.status === 'available'
                             ? 'bg-emerald-100 text-emerald-800'
                             : t.status === 'occupied'
@@ -420,327 +732,25 @@ export const WaiterOrdersModule: React.FC = () => {
                         </span>
                       </div>
 
-                      {/* Guest Counter Section on Card */}
-                      <div className="bg-white p-2 rounded-xl border border-slate-200 shadow-2xs space-y-1.5">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-bold text-slate-500 flex items-center gap-1">
-                            <Users className="w-3.5 h-3.5 text-[#0E4D82]" /> Comensales:
+                      <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200/70 text-slate-500">
+                        <span className="flex items-center gap-1 font-mono font-bold">
+                          <Users className="w-3 h-3 text-[#0E4D82]" />
+                          {tGuests}/{t.capacity} pax
+                        </span>
+                        {isCurrent && (
+                          <span className="text-[10px] font-bold text-[#D9784D]">
+                            Seleccionada
                           </span>
-                          <span className={`font-mono font-black ${isExceeded ? 'text-amber-600' : 'text-[#0E4D82]'}`}>
-                            {tGuests} / {t.capacity} Pax
-                          </span>
-                        </div>
-
-                        {/* Direct +/- buttons on floor plan card */}
-                        <div className="flex items-center justify-between gap-1 pt-1 border-t border-slate-100">
-                          <button
-                            onClick={() => updateTableGuestsCount(t.id, Math.max(1, tGuests - 1))}
-                            className="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95"
-                            title="Menos comensales"
-                          >
-                            <Minus className="w-3 h-3" />
-                          </button>
-                          <span className="font-mono text-xs font-black text-[#0E4D82]">
-                            {tGuests} {tGuests === 1 ? 'persona' : 'personas'}
-                          </span>
-                          <button
-                            onClick={() => updateTableGuestsCount(t.id, Math.min(30, tGuests + 1))}
-                            className="p-1 rounded bg-[#0E4D82] text-white hover:bg-[#0E4D82]/90 active:scale-95"
-                            title="Más comensales"
-                          >
-                            <Plus className="w-3 h-3" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Card Footer */}
-                      <div className="flex items-center justify-between pt-1 border-t border-slate-200/80 text-xs">
-                        {t.waiterName ? (
-                          <span className="text-[10px] text-slate-500 truncate max-w-[100px]">
-                            Mesero: <strong className="text-[#0E4D82]">{t.waiterName}</strong>
-                          </span>
-                        ) : (
-                          <span className="text-[10px] text-slate-400">Sin mesero</span>
                         )}
-
-                        <button
-                          onClick={() => {
-                            setSelectedTableId(t.id);
-                            setViewMode('menu');
-                            sounds.playBeep(800, 0.04);
-                          }}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-transform active:scale-95 ${
-                            isCurrent
-                              ? 'bg-[#D9784D] text-white shadow-xs'
-                              : 'bg-[#0E4D82] text-white hover:bg-[#0E4D82]/90'
-                          }`}
-                        >
-                          {isCurrent ? 'Mesa Activa' : 'Seleccionar'}
-                        </button>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
             </div>
           </div>
-        )}
-
-        {/* VIEW 2: TACTILE CATALOG / MENU VIEW */}
-        {viewMode === 'menu' && (
-          <div className="flex-1 flex flex-col gap-3 min-h-0">
-            {/* Category Tabs & Search Bar */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
-                {['all', 'entradas', 'asados', 'fuertes', 'bebidas', 'cocteles', 'postres'].map(cat => (
-                  <button
-                    key={cat}
-                    onClick={() => setActiveCategory(cat)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize whitespace-nowrap transition-all ${
-                      activeCategory === cat
-                        ? 'bg-[#D9784D] text-white shadow-md'
-                        : 'bg-white text-[#0E4D82] border border-[#5D8AA8]/30 hover:bg-[#5D8AA8]/15'
-                    }`}
-                  >
-                    {cat === 'all' ? 'Todos los Platos' : cat}
-                  </button>
-                ))}
-              </div>
-
-              <div className="relative shrink-0">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
-                <input
-                  type="text"
-                  value={menuSearch}
-                  onChange={(e) => setMenuSearch(e.target.value)}
-                  placeholder="Buscar plato..."
-                  className="pl-8 pr-3 py-1.5 bg-white border border-[#5D8AA8]/40 rounded-xl text-xs text-[#0E4D82] focus:ring-2 focus:ring-[#D9784D] w-full sm:w-44"
-                />
-              </div>
-            </div>
-
-            {/* Items Grid for Quick Touch */}
-            <div className="flex-1 bg-white p-3.5 rounded-2xl border border-[#5D8AA8]/40 shadow-sm overflow-y-auto custom-scrollbar min-h-0">
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-                {filteredMenu.map(item => (
-                  <button
-                    key={item.id}
-                    onClick={() => handleAddItem(item)}
-                    className="p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-[#5D8AA8]/15 hover:border-[#5D8AA8] text-left transition-all flex flex-col justify-between active:scale-95 group"
-                    style={{ minHeight: '84px' }}
-                  >
-                    <div className="flex items-start justify-between w-full">
-                      <span className="font-bold text-xs text-[#0E4D82] group-hover:text-[#D9784D] transition-colors line-clamp-1">
-                        {item.name}
-                      </span>
-                      <span className="text-[9px] font-mono bg-slate-200 px-1.5 py-0.5 rounded text-slate-700 uppercase shrink-0">
-                        {item.station}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between w-full mt-2">
-                      <span className="font-extrabold text-xs text-[#D9784D] font-mono">
-                        ${(item.price ?? 0).toLocaleString()} COP
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-medium">
-                        ~{item.preparationMinutes} min
-                      </span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Right Column: Active Waiter Ticket / Comanda & Diners Summary */}
-      <div className="w-full lg:w-96 bg-white rounded-2xl shadow-lg border border-[#5D8AA8]/40 flex flex-col overflow-hidden shrink-0">
-        {/* Ticket Header */}
-        <div className="p-4 bg-[#0E4D82] text-white flex items-center justify-between min-w-0">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
-            <Utensils className="w-5 h-5 text-[#D9784D] shrink-0" />
-            <div className="min-w-0 flex-1">
-              <h3 
-                className="font-['Outfit'] font-bold text-sm max-w-[140px] sm:max-w-[200px] truncate block" 
-                title={`Comanda: ${selectedTable.name}`}
-              >
-                Comanda: {selectedTable.name}
-              </h3>
-              <p className="text-[10px] text-[#EBE6D8]/80 max-w-[140px] sm:max-w-[200px] truncate block">{selectedTable.zone.replace('_', ' ')}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="inline-flex items-center gap-1 font-mono text-xs font-bold bg-[#D9784D] px-2 py-0.5 rounded text-white shadow-xs">
-              <Users className="w-3 h-3" />
-              <span>{currentGuests} Pax</span>
-            </span>
-            <span className="font-mono text-xs font-bold bg-white/20 px-2 py-0.5 rounded">
-              {waiterCart.reduce((a, b) => a + (b.quantity || 1), 0)} Items
-            </span>
-          </div>
         </div>
-
-        {/* Diner Counter Banner in Ticket */}
-        <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-1.5">
-            <Users className="w-4 h-4 text-[#0E4D82]" />
-            <span className="font-bold text-slate-700">Comensales en Mesa:</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => handleUpdateGuests(currentGuests - 1)}
-              disabled={currentGuests <= 1}
-              className="p-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-slate-200 disabled:opacity-40 active:scale-95"
-              title="Disminuir comensales"
-            >
-              <Minus className="w-3 h-3" />
-            </button>
-            <span className="font-mono font-black text-[#0E4D82] px-1 text-sm">
-              {currentGuests}
-            </span>
-            <button
-              onClick={() => handleUpdateGuests(currentGuests + 1)}
-              className="p-1 rounded bg-[#0E4D82] text-white hover:bg-[#0E4D82]/90 active:scale-95"
-              title="Aumentar comensales"
-            >
-              <Plus className="w-3 h-3" />
-            </button>
-          </div>
-        </div>
-
-        {/* Cart items */}
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5 custom-scrollbar min-h-0">
-          {waiterCart.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-slate-400 py-10">
-              <TabletSmartphone className="w-12 h-12 mb-2 opacity-30 text-[#0E4D82]" />
-              <p className="text-xs font-bold text-slate-600">Sin platos en comanda</p>
-              <p className="text-[10px] text-slate-400 text-center max-w-[200px] mt-0.5">
-                Toca platos en el catálogo táctil para armar la orden del salón para <strong>{currentGuests} comensales</strong>
-              </p>
-            </div>
-          ) : (
-            waiterCart.map((it, idx) => (
-              <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h5 className="font-bold text-xs text-[#0E4D82]">{it.item.name}</h5>
-                    <span className="text-[10px] font-mono text-[#D9784D] font-bold">
-                      ${((it.item.price || 0) * (it.quantity || 1)).toLocaleString()} COP
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1 bg-white border border-slate-300 rounded-lg p-0.5 shadow-sm">
-                    <button
-                      onClick={() => handleUpdateQty(it.item.id, -1)}
-                      className="p-1 text-slate-600 hover:bg-slate-100 rounded"
-                    >
-                      <Minus className="w-3 h-3" />
-                    </button>
-                    <span className="w-5 text-center text-xs font-extrabold text-[#0E4D82] font-mono">
-                      {it.quantity}
-                    </span>
-                    <button
-                      onClick={() => handleUpdateQty(it.item.id, 1)}
-                      className="p-1 text-slate-600 hover:bg-slate-100 rounded"
-                    >
-                      <Plus className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Modifiers Quick Pills */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[9px] font-bold uppercase text-slate-400 flex items-center gap-1">
-                      <Tag className="w-2.5 h-2.5" /> Modificadores:
-                    </span>
-                    <button
-                      onClick={() => setActiveItemForNotes(activeItemForNotes === it.item.id ? null : it.item.id)}
-                      className="text-[10px] text-[#0E4D82] font-bold hover:underline"
-                    >
-                      {activeItemForNotes === it.item.id ? 'Ocultar notas' : 'Editar nota'}
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1">
-                    {COMMON_MODIFIERS.map(mod => {
-                      const isSelected = it.notes.includes(mod);
-                      return (
-                        <button
-                          key={mod}
-                          type="button"
-                          onClick={() => handleAddModifier(it.item.id, mod)}
-                          className={`text-[9px] px-1.5 py-0.5 rounded-md font-semibold transition-all ${
-                            isSelected
-                              ? 'bg-[#0E4D82] text-white shadow-xs'
-                              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                          }`}
-                        >
-                          {mod}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Manual notes input */}
-                  {activeItemForNotes === it.item.id && (
-                    <input
-                      type="text"
-                      value={it.notes}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setWaiterCart(prev => prev.map(p => p.item.id === it.item.id ? { ...p, notes: val } : p));
-                      }}
-                      placeholder="Instrucción especial para cocina..."
-                      className="w-full p-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 focus:ring-2 focus:ring-[#D9784D]"
-                    />
-                  )}
-                  {it.notes && activeItemForNotes !== it.item.id && (
-                    <p className="text-[10px] text-[#D9784D] font-semibold italic bg-amber-50/80 p-1.5 rounded border border-amber-200">
-                      📝 {it.notes}
-                    </p>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Footer actions with Average per guest */}
-        <div className="p-3.5 bg-slate-50 border-t border-slate-200 space-y-2.5">
-          <div className="space-y-1">
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-slate-500 font-bold">Subtotal Comanda:</span>
-              <span className="font-mono font-extrabold text-base text-[#0E4D82]">
-                ${(cartTotal ?? 0).toLocaleString()} COP
-              </span>
-            </div>
-            {cartTotal > 0 && (
-              <div className="flex justify-between items-center text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
-                <span className="flex items-center gap-1 text-slate-600">
-                  <Users className="w-3 h-3 text-[#D9784D]" /> Promedio ({currentGuests} {currentGuests === 1 ? 'comensal' : 'comensales'}):
-                </span>
-                <span className="font-mono font-bold text-[#D9784D]">
-                  ${averagePerGuest.toLocaleString()} COP / pax
-                </span>
-              </div>
-            )}
-          </div>
-
-          <button
-            id="btn-send-waiter-comanda"
-            onClick={handleSendComanda}
-            disabled={waiterCart.length === 0 || isSending}
-            className="w-full py-3 rounded-xl bg-[#D9784D] hover:bg-[#D9784D]/90 text-white font-bold text-xs shadow-lg shadow-[#D9784D]/30 transition-transform active:scale-95 disabled:opacity-40 flex items-center justify-center gap-2"
-          >
-            <Send className="w-4 h-4" />
-            <span>
-              {isSending
-                ? 'Transmitiendo vía WebSocket...'
-                : `Enviar Comanda (${currentGuests} Pax) a KDS`}
-            </span>
-          </button>
-        </div>
-      </div>
+      )}
     </div>
   );
 };

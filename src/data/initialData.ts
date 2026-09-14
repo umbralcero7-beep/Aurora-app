@@ -48,7 +48,7 @@ export const INITIAL_BRANCH_CONFIG: BranchConfig = {
     technicalKey: 'fc8eac422eba16e22ffd8c6f94b3f40a6e38162c',
     softwareId: 'dian-soft-aurora-2026-v4',
     softwarePin: '77291',
-    environment: 'produccion'
+    environment: 'habilitacion'
   },
   activeModules: [
     'pos',
@@ -124,14 +124,22 @@ export const INITIAL_TABLES: RestaurantTable[] = [
 ];
 
 export const INITIAL_INVENTORY: InventoryItem[] = [
-  { id: 'inv-1', code: 'CAR-001', name: 'Lomo Fino Angus (Corte)', category: 'carnes', currentStock: 14.5, minimumStock: 8.0, unit: 'kg', unitCost: 48000, supplierId: 'sup-1', supplierName: 'Carnes Premium Los Andes', lastRestockedAt: '2026-08-25' },
-  { id: 'inv-2', code: 'CAR-002', name: 'Costilla de Cerdo San Luis', category: 'carnes', currentStock: 22.0, minimumStock: 10.0, unit: 'kg', unitCost: 26000, supplierId: 'sup-1', supplierName: 'Carnes Premium Los Andes', lastRestockedAt: '2026-08-26' },
-  { id: 'inv-3', code: 'CAR-003', name: 'Punta de Anca Madurada', category: 'carnes', currentStock: 18.0, minimumStock: 12.0, unit: 'kg', unitCost: 42000, supplierId: 'sup-1', supplierName: 'Carnes Premium Los Andes', lastRestockedAt: '2026-08-24' },
-  { id: 'inv-4', code: 'LAC-001', name: 'Queso Paipa Denominación Origen', category: 'lacteos', currentStock: 6.2, minimumStock: 4.0, unit: 'kg', unitCost: 32000, supplierId: 'sup-2', supplierName: 'Lácteos del Valle Boyacense', lastRestockedAt: '2026-08-27' },
-  { id: 'inv-5', code: 'LIC-001', name: 'Ron Medellín Añejo 8 Años (750ml)', category: 'licores_bebidas', currentStock: 14, minimumStock: 6, unit: 'botella', unitCost: 45000, supplierId: 'sup-3', supplierName: 'Distribuidora Licores de Antioquia', lastRestockedAt: '2026-08-20' },
-  { id: 'inv-6', code: 'LIC-002', name: 'Gin Hendrick\'s (700ml)', category: 'licores_bebidas', currentStock: 5, minimumStock: 3, unit: 'botella', unitCost: 140000, supplierId: 'sup-3', supplierName: 'Distribuidora Licores de Antioquia', lastRestockedAt: '2026-08-15' },
-  { id: 'inv-7', code: 'VER-001', name: 'Aguacate Hass de Exportación', category: 'verduras', currentStock: 16.0, minimumStock: 5.0, unit: 'kg', unitCost: 8500, supplierId: 'sup-4', supplierName: 'Agrícola del Oriente', lastRestockedAt: '2026-08-28' },
-  { id: 'inv-8', code: 'EMP-001', name: 'Caja Kraft Térmica Domicilios (Eco)', category: 'empaques', currentStock: 280, minimumStock: 100, unit: 'unidad', unitCost: 1200, supplierId: 'sup-5', supplierName: 'Empaques Biodegradables SAS', lastRestockedAt: '2026-08-22' }
+  // Sede Medellín El Poblado (branch-med-01)
+  { id: 'inv-1', code: 'CAR-001', name: 'Lomo Fino Angus (Corte)', category: 'carnes', currentStock: 14.5, minimumStock: 8.0, unit: 'kg', unitCost: 48000, supplierId: 'sup-1', supplierName: 'Carnes Premium Los Andes', lastRestockedAt: '2026-08-25', branchId: 'branch-med-01' },
+  { id: 'inv-2', code: 'CAR-002', name: 'Costilla de Cerdo San Luis', category: 'carnes', currentStock: 22.0, minimumStock: 10.0, unit: 'kg', unitCost: 26000, supplierId: 'sup-1', supplierName: 'Carnes Premium Los Andes', lastRestockedAt: '2026-08-26', branchId: 'branch-med-01' },
+  { id: 'inv-3', code: 'CAR-003', name: 'Punta de Anca Madurada', category: 'carnes', currentStock: 18.0, minimumStock: 12.0, unit: 'kg', unitCost: 42000, supplierId: 'sup-1', supplierName: 'Carnes Premium Los Andes', lastRestockedAt: '2026-08-24', branchId: 'branch-med-01' },
+  { id: 'inv-4', code: 'LAC-001', name: 'Queso Paipa Denominación Origen', category: 'lacteos', currentStock: 6.2, minimumStock: 4.0, unit: 'kg', unitCost: 32000, supplierId: 'sup-2', supplierName: 'Lácteos del Valle Boyacense', lastRestockedAt: '2026-08-27', branchId: 'branch-med-01' },
+  { id: 'inv-5', code: 'LIC-001', name: 'Ron Medellín Añejo 8 Años (750ml)', category: 'licores_bebidas', currentStock: 14, minimumStock: 6, unit: 'botella', unitCost: 45000, supplierId: 'sup-3', supplierName: 'Distribuidora Licores de Antioquia', lastRestockedAt: '2026-08-20', branchId: 'branch-med-01' },
+  { id: 'inv-6', code: 'LIC-002', name: 'Gin Hendrick\'s (700ml)', category: 'licores_bebidas', currentStock: 5, minimumStock: 3, unit: 'botella', unitCost: 140000, supplierId: 'sup-3', supplierName: 'Distribuidora Licores de Antioquia', lastRestockedAt: '2026-08-15', branchId: 'branch-med-01' },
+  { id: 'inv-7', code: 'VER-001', name: 'Aguacate Hass de Exportación', category: 'verduras', currentStock: 16.0, minimumStock: 5.0, unit: 'kg', unitCost: 8500, supplierId: 'sup-4', supplierName: 'Agrícola del Oriente', lastRestockedAt: '2026-08-28', branchId: 'branch-med-01' },
+  { id: 'inv-8', code: 'EMP-001', name: 'Caja Kraft Térmica Domicilios (Eco)', category: 'empaques', currentStock: 280, minimumStock: 100, unit: 'unidad', unitCost: 1200, supplierId: 'sup-5', supplierName: 'Empaques Biodegradables SAS', lastRestockedAt: '2026-08-22', branchId: 'branch-med-01' },
+
+  // Sede Bogotá Zona G (branch-bog-02)
+  { id: 'inv-bog-1', code: 'CAR-BOG-01', name: 'Bife de Chorizo Angus Argentino', category: 'carnes', currentStock: 16.0, minimumStock: 10.0, unit: 'kg', unitCost: 52000, supplierId: 'sup-1', supplierName: 'Carnes Premium Los Andes', lastRestockedAt: '2026-08-26', branchId: 'branch-bog-02' },
+  { id: 'inv-bog-2', code: 'VER-BOG-01', name: 'Papa Criolla & Pastusa Lavada', category: 'verduras', currentStock: 45.0, minimumStock: 20.0, unit: 'kg', unitCost: 3200, supplierId: 'sup-4', supplierName: 'Agrícola del Oriente', lastRestockedAt: '2026-08-27', branchId: 'branch-bog-02' },
+  { id: 'inv-bog-3', code: 'LIC-BOG-01', name: 'Cerveza BBC Artesanal Monserrate (330ml)', category: 'licores_bebidas', currentStock: 48, minimumStock: 18, unit: 'botella', unitCost: 7800, supplierId: 'sup-3', supplierName: 'Distribuidora Licores de Antioquia', lastRestockedAt: '2026-08-25', branchId: 'branch-bog-02' },
+  { id: 'inv-bog-4', code: 'LAC-BOG-01', name: 'Queso Sabana Madurado Artesanal', category: 'lacteos', currentStock: 9.0, minimumStock: 5.0, unit: 'kg', unitCost: 36000, supplierId: 'sup-2', supplierName: 'Lácteos del Valle Boyacense', lastRestockedAt: '2026-08-24', branchId: 'branch-bog-02' },
+  { id: 'inv-bog-5', code: 'EMP-BOG-01', name: 'Empaques Biodegradables Bogotá Delivery', category: 'empaques', currentStock: 320, minimumStock: 120, unit: 'unidad', unitCost: 1350, supplierId: 'sup-5', supplierName: 'Empaques Biodegradables SAS', lastRestockedAt: '2026-08-28', branchId: 'branch-bog-02' }
 ];
 
 export const INITIAL_SUPPLIERS: Supplier[] = [
@@ -202,7 +210,8 @@ export const INITIAL_PURCHASE_INVOICES: PurchaseInvoice[] = [
     totalAmount: 1590000,
     notes: 'Despacho semanal carnes refrigeradas con cadena de frío verificada',
     receivedBy: 'Mateo Gómez (Jefe de Compras)',
-    createdAt: '2026-08-28T09:30:00Z'
+    createdAt: '2026-08-28T09:30:00Z',
+    branchId: 'branch-med-01'
   },
   {
     id: 'fac-com-02',
@@ -247,7 +256,8 @@ export const INITIAL_PURCHASE_INVOICES: PurchaseInvoice[] = [
     totalAmount: 472430,
     notes: 'Factura crédito 30 días. Aseo y mantenimiento preventivo',
     receivedBy: 'Mariana Ríos (Administradora)',
-    createdAt: '2026-08-27T11:15:00Z'
+    createdAt: '2026-08-27T11:15:00Z',
+    branchId: 'branch-med-01'
   }
 ];
 
@@ -1051,6 +1061,22 @@ export const INITIAL_USERS: User[] = [
     twoFactorEnabled: false,
     status: 'active',
     permissions: ['deliveries', 'drivers']
+  },
+  {
+    id: 'usr-6',
+    name: 'Dra. Claudia Morales',
+    username: 'contador',
+    email: 'auditoria.fiscal@auroragastro.co',
+    role: 'contador',
+    roleLabel: 'Contadora Pública, Auditora Fiscal & Control de Inventarios',
+    pin: '7788',
+    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
+    branchId: 'branch-med-01',
+    phone: '+57 304 556 1289',
+    badgeCode: 'AUR-006',
+    twoFactorEnabled: false,
+    status: 'active',
+    permissions: ['reports_z', 'finance', 'expenses', 'inventory', 'ai_copilot']
   }
 ];
 

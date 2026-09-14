@@ -289,6 +289,10 @@ const ALL_SYSTEM_MODULES: ModuleType[] = [
 export const getUserAllowedModules = (user: User | null | undefined): ModuleType[] => {
   if (!user) return [];
   if (user.role === 'superadmin') return ALL_SYSTEM_MODULES;
+  // El contador únicamente tiene acceso delimitado a los módulos fiscales, auditoría, finanzas, inventario de sede y copilot
+  if (user.role === 'contador') {
+    return ['reports_z', 'finance', 'expenses', 'inventory', 'ai_copilot'];
+  }
   if (Array.isArray(user.permissions) && user.permissions.length > 0) {
     return user.permissions;
   }
@@ -304,6 +308,7 @@ export const getUserAllowedModules = (user: User | null | undefined): ModuleType
 export const getDefaultModuleForUser = (user: User | null | undefined): ModuleType => {
   if (!user) return 'pos';
   const allowed = getUserAllowedModules(user);
+  if (user.role === 'contador' && allowed.includes('reports_z')) return 'reports_z';
   if (user.role === 'mesero' && allowed.includes('waiter_orders')) return 'waiter_orders';
   if (user.role === 'cocinero' && allowed.includes('kds')) return 'kds';
   if (user.role === 'repartidor' && allowed.includes('deliveries')) return 'deliveries';
@@ -382,6 +387,33 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (savedUsers) {
         const parsed = JSON.parse(savedUsers);
         if (Array.isArray(parsed) && parsed.length > 0) {
+          const hasContador = parsed.some((u: User) => u.role === 'contador');
+          if (!hasContador) {
+            const contadorUser = INITIAL_USERS.find(u => u.role === 'contador');
+            if (contadorUser) {
+              parsed.push(contadorUser);
+            }
+          }
+
+          // Ensure any contador has inventory permission and updated roleLabel
+          parsed.forEach((u: User) => {
+            if (u.role === 'contador') {
+              if (!Array.isArray(u.permissions)) u.permissions = [];
+              if (!u.permissions.includes('inventory')) {
+                u.permissions.push('inventory');
+              }
+              if (!u.permissions.includes('reports_z')) {
+                u.permissions.push('reports_z');
+              }
+              u.roleLabel = 'Contadora Pública, Auditora Fiscal & Control de Inventarios';
+            }
+          });
+
+          try {
+            localStorage.setItem('aurora_users_db', JSON.stringify(parsed));
+          } catch (err) {
+            // ignore
+          }
           return parsed;
         }
       }
@@ -393,29 +425,33 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     try {
-      const saved = localStorage.getItem('aurora_session_user');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        const savedDb = localStorage.getItem('aurora_users_db');
-        const userPool = savedDb ? JSON.parse(savedDb) : INITIAL_USERS;
-        const match = userPool.find((u: User) => u.id === parsed.id || u.username === parsed.username);
-        return match || parsed;
+      const isAuthSaved = localStorage.getItem('aurora_session_authenticated');
+      if (isAuthSaved === 'true') {
+        const saved = localStorage.getItem('aurora_session_user');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          const savedDb = localStorage.getItem('aurora_users_db');
+          const userPool = savedDb ? JSON.parse(savedDb) : INITIAL_USERS;
+          const match = userPool.find((u: User) => u.id === parsed.id || u.username === parsed.username);
+          return match || parsed;
+        }
       }
     } catch (e) {
       // ignore
     }
-    return INITIAL_USERS[0];
+    return null;
   });
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('aurora_session_authenticated');
-      if (saved !== null) {
-        return saved === 'true';
+      const savedUser = localStorage.getItem('aurora_session_user');
+      if (saved === 'true' && savedUser) {
+        return true;
       }
     } catch (e) {
       // ignore
     }
-    return true;
+    return false;
   });
   const [isTerminalLocked, setIsTerminalLocked] = useState<boolean>(false);
 
@@ -534,6 +570,8 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       id: `ord-${Date.now()}`,
       orderNumber: invNum,
       orderType: activeTable ? 'dine_in' : 'takeout',
+      branchId: activeBranch.id,
+      tenantId: tenant.id,
       tableId: activeTable?.id,
       tableName: activeTable?.name,
       waiterName: activeTable?.waiterName || 'Mateo Gómez',
@@ -752,6 +790,8 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       id: `ord-park-${Date.now()}`,
       orderNumber: `WAIT-${Math.floor(100 + Math.random() * 900)}`,
       orderType: activeTable ? 'dine_in' : 'takeout',
+      branchId: activeBranch.id,
+      tenantId: tenant.id,
       tableId: activeTable?.id,
       tableName: activeTable?.name || 'Venta Rápida',
       waiterName: activeTable?.waiterName || 'Mesero General',
@@ -1450,6 +1490,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (matchedUser.role === 'mesero') setActiveModule('waiter_orders');
         else if (matchedUser.role === 'cocinero') setActiveModule('kds');
         else if (matchedUser.role === 'repartidor') setActiveModule('deliveries');
+        else if (matchedUser.role === 'contador') setActiveModule('reports_z');
 
         return {
           success: true,
@@ -1557,6 +1598,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (matchedUser.role === 'mesero') setActiveModule('waiter_orders');
         else if (matchedUser.role === 'cocinero') setActiveModule('kds');
         else if (matchedUser.role === 'repartidor') setActiveModule('deliveries');
+        else if (matchedUser.role === 'contador') setActiveModule('reports_z');
 
         return {
           success: true,
@@ -1631,6 +1673,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (matchedUser.role === 'mesero') setActiveModule('waiter_orders');
       else if (matchedUser.role === 'cocinero') setActiveModule('kds');
       else if (matchedUser.role === 'repartidor') setActiveModule('deliveries');
+      else if (matchedUser.role === 'contador') setActiveModule('reports_z');
 
       return {
         success: true,
@@ -1666,6 +1709,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (user.role === 'mesero') setActiveModule('waiter_orders');
     else if (user.role === 'cocinero') setActiveModule('kds');
     else if (user.role === 'repartidor') setActiveModule('deliveries');
+    else if (user.role === 'contador') setActiveModule('reports_z');
   };
 
   const lockTerminal = () => {
@@ -1889,6 +1933,7 @@ export const AuroraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const roleLabelMap: Record<UserRole, string> = {
       superadmin: 'SuperAdmin SaaS & Propietario',
       admin: 'Administrador de Sede',
+      contador: 'Contador / Auditor Fiscal & Control de Inventarios',
       cajero: 'Cajero Principal & Facturación',
       mesero: 'Mesero & Comandero',
       cocinero: 'Cocinero & Jefe de Partida',

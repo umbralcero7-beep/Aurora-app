@@ -611,9 +611,8 @@ export const InventoryAndMenuFiscalSection: React.FC = () => {
                               id={`btn-delete-menu-${item.id}`}
                               type="button"
                               onClick={() => {
-                                if (confirm(`¿Eliminar "${item.name}" de la carta fiscal?`)) {
-                                  deleteMenuItem(item.id);
-                                }
+                                deleteMenuItem(item.id);
+                                sounds.playSuccess();
                               }}
                               className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
                               title="Eliminar plato"
@@ -742,9 +741,8 @@ export const InventoryAndMenuFiscalSection: React.FC = () => {
                               id={`btn-delete-insumo-${item.id}`}
                               type="button"
                               onClick={() => {
-                                if (confirm(`¿Eliminar insumo "${item.name}"?`)) {
-                                  deleteInventoryItem(item.id);
-                                }
+                                deleteInventoryItem(item.id);
+                                sounds.playSuccess();
                               }}
                               className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
                               title="Eliminar insumo"

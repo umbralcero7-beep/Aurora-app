@@ -21,6 +21,7 @@ export type ModuleType =
 export type UserRole =
   | 'superadmin'
   | 'admin'
+  | 'contador'
   | 'cajero'
   | 'mesero'
   | 'cocinero'
@@ -156,6 +157,8 @@ export interface PosOrder {
   id: string;
   orderNumber: string;
   orderType: OrderType;
+  branchId?: string;
+  tenantId?: string;
   tableId?: string;
   tableName?: string;
   waiterId?: string;
@@ -234,6 +237,7 @@ export interface InventoryItem {
   supplierId: string;
   supplierName: string;
   lastRestockedAt: string;
+  branchId?: string;
 }
 
 export interface OperationalSupply {
@@ -282,6 +286,7 @@ export interface PurchaseInvoice {
   notes?: string;
   receivedBy: string;
   createdAt: string;
+  branchId?: string;
 }
 
 export interface Supplier {

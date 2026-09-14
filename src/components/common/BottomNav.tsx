@@ -6,7 +6,10 @@ import {
   ChefHat,
   Bike,
   Menu,
-  Clock
+  Clock,
+  Boxes,
+  FileSpreadsheet,
+  TrendingUp
 } from 'lucide-react';
 
 export const BottomNav: React.FC = () => {
@@ -36,6 +39,20 @@ export const BottomNav: React.FC = () => {
       onClick: () => setActiveModule('pos')
     },
     {
+      id: 'reports_z' as const,
+      label: 'Reportes Z',
+      icon: FileSpreadsheet,
+      badge: 0,
+      onClick: () => setActiveModule('reports_z')
+    },
+    {
+      id: 'inventory' as const,
+      label: 'Insumos',
+      icon: Boxes,
+      badge: lowStockCount,
+      onClick: () => setActiveModule('inventory')
+    },
+    {
       id: 'waiter_orders' as const,
       label: 'Comandas',
       icon: TabletSmartphone,
@@ -55,10 +72,17 @@ export const BottomNav: React.FC = () => {
       icon: Bike,
       badge: activeDeliveriesCount,
       onClick: () => setActiveModule('deliveries')
+    },
+    {
+      id: 'finance' as const,
+      label: 'Finanzas',
+      icon: TrendingUp,
+      badge: 0,
+      onClick: () => setActiveModule('finance')
     }
   ];
 
-  const quickNavItems = rawNavItems.filter(item => isModuleAllowed(item.id));
+  const quickNavItems = rawNavItems.filter(item => isModuleAllowed(item.id)).slice(0, 4);
 
   return (
     <nav

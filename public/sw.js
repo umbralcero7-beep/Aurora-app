@@ -51,29 +51,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // API calls: Network-first with cache fallback
+  // API calls: Strict Network-Only, NEVER store sensitive auth, fiscal or tenant data in CacheStorage
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const responseClone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+      fetch(request).catch(() => {
+        return new Response(
+          JSON.stringify({
+            status: 'offline_contingency',
+            offline: true,
+            message: 'AURORA OS: Conexión de red no disponible. La terminal opera en modo local resiliente sin exposición de caché.'
+          }),
+          {
+            status: 503,
+            statusText: 'Service Unavailable (Offline)',
+            headers: {
+              'Content-Type': 'application/json',
+              'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate'
+            }
           }
-          return response;
-        })
-        .catch(() => {
-          return caches.match(request).then((cached) => {
-            if (cached) return cached;
-            return new Response(
-              JSON.stringify({
-                status: 'offline_contingency',
-                message: 'AURORA OS en modo offline de contingencia. Las operaciones se sincronizarán al restablecer conexión.'
-              }),
-              { headers: { 'Content-Type': 'application/json' } }
-            );
-          });
-        })
+        );
+      })
     );
     return;
   }
